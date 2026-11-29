@@ -233,6 +233,13 @@ _KO: dict[str, str] = {
     "URL dropped: {}": "URL 드롭됨: {}",
     "Could not read dropped file.": "드롭된 파일을 읽을 수 없습니다.",
 
+    # ── Startup ────────────────────────────────────────────────────────────
+    "── Startup ──": "── 시작 프로그램 ──",
+    "Launch TubeGrab on Windows startup": "Windows 시작 시 TubeGrab 자동 실행",
+    "Start minimized to tray": "최소화 상태로 시작 (트레이)",
+    "✔ Registered in startup": "✔ 시작 프로그램에 등록됨",
+    "✗ Not registered": "✗ 등록 안 됨",
+
     # ── After Download ─────────────────────────────────────────────────────
     "── After Download ──": "── 다운로드 후 작업 ──",
     "When a download finishes:": "다운로드 완료 시:",
