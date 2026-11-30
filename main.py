@@ -8,7 +8,7 @@ Run with:
 import sys
 from pathlib import Path
 
-from PySide6.QtWidgets import QApplication
+from PySide6.QtWidgets import QApplication, QSystemTrayIcon
 from PySide6.QtCore import Qt
 
 from app.utils.config import Config
@@ -61,7 +61,11 @@ def main() -> int:
     window = MainWindow(config=config)
     window.show()
 
-    logger.info("TubeGrab started")
+    # --minimized: hide to tray immediately (used by Windows startup registration)
+    if "--minimized" in sys.argv and QSystemTrayIcon.isSystemTrayAvailable():
+        window.hide()
+
+    logger.info("TubeGrab started (minimized=%s)", "--minimized" in sys.argv)
     return app.exec()
 
 
