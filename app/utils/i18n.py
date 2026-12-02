@@ -104,6 +104,9 @@ _KO: dict[str, str] = {
     "Open File": "파일 열기",
     "Retry": "재시도",
     "ETA: {}": "예상: {}",
+    "Drag to reorder": "드래그하여 순서 변경",
+    "Move to top of queue": "맨 위로 이동",
+    "Move to bottom of queue": "맨 아래로 이동",
     # Task status labels
     "Pending": "대기 중",
     "Downloading": "다운로드 중",

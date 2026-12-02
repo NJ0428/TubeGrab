@@ -181,6 +181,51 @@ class DownloadManager(QObject):
         """Return a snapshot list of all tasks in insertion order."""
         return list(self._tasks.values())
 
+    def move_task_to_front(self, task_id: str) -> None:
+        """Move a pending task to the front of the queue (highest priority).
+
+        Args:
+            task_id: The UUID string of the pending task to promote.
+        """
+        if task_id not in self._queue:
+            logger.warning("move_task_to_front: task_id=%s not in queue", task_id)
+            return
+        self._queue.remove(task_id)
+        self._queue.insert(0, task_id)
+        logger.debug("Task moved to front — task_id=%s", task_id)
+        self.queue_changed.emit(self.total_count, self.active_count, self.pending_count)
+
+    def move_task_to_back(self, task_id: str) -> None:
+        """Move a pending task to the back of the queue (lowest priority).
+
+        Args:
+            task_id: The UUID string of the pending task to demote.
+        """
+        if task_id not in self._queue:
+            logger.warning("move_task_to_back: task_id=%s not in queue", task_id)
+            return
+        self._queue.remove(task_id)
+        self._queue.append(task_id)
+        logger.debug("Task moved to back — task_id=%s", task_id)
+        self.queue_changed.emit(self.total_count, self.active_count, self.pending_count)
+
+    def set_pending_order(self, ordered_task_ids: list[str]) -> None:
+        """Reorder the pending queue to match the given ordered list of task IDs.
+
+        Task IDs not currently in the queue are silently ignored.  Any queue
+        entries absent from *ordered_task_ids* are appended at the end.
+
+        Args:
+            ordered_task_ids: Desired order for pending task IDs.
+        """
+        new_queue = [tid for tid in ordered_task_ids if tid in self._queue]
+        for tid in self._queue:
+            if tid not in new_queue:
+                new_queue.append(tid)
+        self._queue = new_queue
+        logger.debug("Queue reordered — %d pending tasks", len(new_queue))
+        self.queue_changed.emit(self.total_count, self.active_count, self.pending_count)
+
     def pause(self) -> None:
         """Prevent new downloads from starting."""
         self._paused = True
