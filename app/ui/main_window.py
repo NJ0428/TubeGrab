@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from PySide6.QtCore import QEvent, Qt, QTimer
+from PySide6.QtCore import QEvent, Qt, QTimer, Signal
 from PySide6.QtGui import (
     QCloseEvent,
     QCursor,
@@ -44,7 +44,7 @@ from app.models.playlist import PlaylistInfo
 from app.models.history_entry import HistoryEntry
 from app.models.video import VideoInfo
 from app.ui.components.clipboard_banner import ClipboardBanner
-from app.ui.components.download_item import DownloadItemWidget
+from app.ui.components.download_item import QUEUE_DRAG_MIME, DownloadItemWidget
 from app.ui.components.progress_card import ProgressCardWidget
 from app.ui.components.url_input import UrlInputWidget
 from app.ui.components.video_info import VideoInfoWidget
@@ -66,6 +66,108 @@ from app.workers.playlist_worker import PlaylistWorker
 logger = get_logger("ui.main_window")
 
 _STYLES_DIR = Path(__file__).resolve().parents[2] / "assets" / "styles"
+
+
+class _DownloadListWidget(QWidget):
+    """Content widget for the download scroll area.
+
+    Accepts drag-reorder drops carrying ``QUEUE_DRAG_MIME`` data and shows a
+    blue indicator line at the insertion point while dragging.
+    """
+
+    item_reorder_requested: Signal = Signal(str, int)  # (task_id, layout_index)
+
+    def __init__(self, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self.setAcceptDrops(True)
+        self._indicator = QFrame(self)
+        self._indicator.setObjectName("dropIndicator")
+        self._indicator.setFixedHeight(2)
+        self._indicator.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+        self._indicator.raise_()
+        self._indicator.hide()
+
+    # ------------------------------------------------------------------
+    # Drag-and-drop events
+    # ------------------------------------------------------------------
+
+    def dragEnterEvent(self, event) -> None:  # type: ignore[override]
+        if event.mimeData().hasFormat(QUEUE_DRAG_MIME):
+            event.acceptProposedAction()
+            self._move_indicator(event.position().toPoint())
+            self._indicator.show()
+            self._indicator.raise_()
+        else:
+            event.ignore()
+
+    def dragMoveEvent(self, event) -> None:  # type: ignore[override]
+        if event.mimeData().hasFormat(QUEUE_DRAG_MIME):
+            event.acceptProposedAction()
+            self._move_indicator(event.position().toPoint())
+        else:
+            event.ignore()
+
+    def dragLeaveEvent(self, event) -> None:  # type: ignore[override]
+        self._indicator.hide()
+
+    def dropEvent(self, event) -> None:  # type: ignore[override]
+        self._indicator.hide()
+        if event.mimeData().hasFormat(QUEUE_DRAG_MIME):
+            task_id = bytes(event.mimeData().data(QUEUE_DRAG_MIME)).decode("utf-8")
+            target = self._drop_index(event.position().toPoint())
+            self.item_reorder_requested.emit(task_id, target)
+            event.acceptProposedAction()
+        else:
+            event.ignore()
+
+    def resizeEvent(self, event) -> None:  # type: ignore[override]
+        super().resizeEvent(event)
+        if self._indicator.isVisible():
+            self._indicator.setFixedWidth(self.width())
+
+    # ------------------------------------------------------------------
+    # Internal helpers
+    # ------------------------------------------------------------------
+
+    def _move_indicator(self, pos) -> None:  # type: ignore[no-untyped-def]
+        y = self._indicator_y(pos)
+        self._indicator.setGeometry(0, y - 1, self.width(), 2)
+
+    def _indicator_y(self, pos) -> int:
+        layout = self.layout()
+        if layout is None:
+            return 0
+        for i in range(layout.count()):
+            li = layout.itemAt(i)
+            if li is None:
+                continue
+            w = li.widget()
+            if w is None or not w.isVisible():
+                continue
+            r = w.geometry()
+            if pos.y() < r.center().y():
+                return r.top()
+        # Below all visible widgets — snap to bottom of last visible widget
+        for i in range(layout.count() - 1, -1, -1):
+            li = layout.itemAt(i)
+            if li and li.widget() and li.widget().isVisible():
+                return li.widget().geometry().bottom()
+        return 0
+
+    def _drop_index(self, pos) -> int:
+        layout = self.layout()
+        if layout is None:
+            return 0
+        for i in range(layout.count()):
+            li = layout.itemAt(i)
+            if li is None:
+                continue
+            w = li.widget()
+            if w is None or not w.isVisible():
+                continue
+            if pos.y() < w.geometry().center().y():
+                return i
+        return layout.count()
 
 
 class _DropOverlay(QWidget):
@@ -490,7 +592,7 @@ class MainWindow(QMainWindow):
         self._download_scroll.setFrameShape(QFrame.Shape.NoFrame)
         self._download_scroll.setMinimumHeight(160)
 
-        self._download_list_widget = QWidget()
+        self._download_list_widget = _DownloadListWidget()
         self._download_list_widget.setObjectName("downloadListWidget")
         self._download_list_layout = QVBoxLayout(self._download_list_widget)
         self._download_list_layout.setContentsMargins(0, 0, 0, 0)
@@ -502,6 +604,7 @@ class MainWindow(QMainWindow):
         self._empty_lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self._download_list_layout.addWidget(self._empty_lbl)
 
+        self._download_list_widget.item_reorder_requested.connect(self._on_item_reorder)
         self._download_scroll.setWidget(self._download_list_widget)
         outer_layout.addWidget(self._download_scroll)
 
@@ -1102,8 +1205,71 @@ class MainWindow(QMainWindow):
         item.cancel_requested.connect(self._on_cancel_download)
         item.open_file_requested.connect(self._on_open_file)
         item.retry_requested.connect(self._on_retry_download)
+        item.move_top_requested.connect(self._on_move_to_top)
+        item.move_bottom_requested.connect(self._on_move_to_bottom)
         self._download_items[task.task_id] = item
         self._download_list_layout.addWidget(item)
+
+    def _on_move_to_top(self, task_id: str) -> None:
+        """Move *task_id* to the front of the queue and to the top of the list."""
+        item = self._download_items.get(task_id)
+        if item is None:
+            return
+        task = self._download_manager.get_task(task_id)
+        if task is None or task.status != "pending":
+            return
+        self._download_manager.move_task_to_front(task_id)
+        layout = self._download_list_layout
+        layout.removeWidget(item)
+        layout.insertWidget(0, item)
+
+    def _on_move_to_bottom(self, task_id: str) -> None:
+        """Move *task_id* to the back of the queue and to the bottom of the list."""
+        item = self._download_items.get(task_id)
+        if item is None:
+            return
+        task = self._download_manager.get_task(task_id)
+        if task is None or task.status != "pending":
+            return
+        self._download_manager.move_task_to_back(task_id)
+        layout = self._download_list_layout
+        layout.removeWidget(item)
+        layout.addWidget(item)
+
+    def _on_item_reorder(self, task_id: str, target_index: int) -> None:
+        """Handle a drag-and-drop reorder for *task_id* to *target_index*."""
+        item = self._download_items.get(task_id)
+        if item is None:
+            return
+        task = self._download_manager.get_task(task_id)
+        if task is None or task.status != "pending":
+            return
+        layout = self._download_list_layout
+        current_index = layout.indexOf(item)
+        if current_index == -1 or current_index == target_index:
+            return
+        layout.removeWidget(item)
+        # Adjust target after removal
+        adjusted = target_index - 1 if current_index < target_index else target_index
+        adjusted = max(0, min(adjusted, layout.count()))
+        layout.insertWidget(adjusted, item)
+        self._sync_queue_to_ui()
+
+    def _sync_queue_to_ui(self) -> None:
+        """Rebuild the manager queue order from the current UI layout order."""
+        layout = self._download_list_layout
+        ordered_pending: list[str] = []
+        for i in range(layout.count()):
+            li = layout.itemAt(i)
+            if li is None:
+                continue
+            w = li.widget()
+            if not isinstance(w, DownloadItemWidget):
+                continue
+            t = self._download_manager.get_task(w.task_id)
+            if t and t.status == "pending":
+                ordered_pending.append(w.task_id)
+        self._download_manager.set_pending_order(ordered_pending)
 
     def _update_progress_card(self) -> None:
         """Delegate to queue_changed counts sourced from the manager."""
@@ -1293,7 +1459,9 @@ class MainWindow(QMainWindow):
         t = event.type()
 
         if t == QEvent.Type.DragEnter:
-            self._show_drop_overlay(event.mimeData())  # type: ignore[union-attr]
+            mime = event.mimeData()  # type: ignore[union-attr]
+            if not mime.hasFormat(QUEUE_DRAG_MIME):
+                self._show_drop_overlay(mime)
 
         elif t == QEvent.Type.DragLeave:
             # DragLeave fires on each widget during cursor movement; debounce it
