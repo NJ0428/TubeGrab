@@ -669,3 +669,46 @@ QLabel#dropOverlayText {
     color: #e0e0e0;
     background-color: transparent;
 }
+
+/* ── Queue drag handle ──────────────────────────────────── */
+QLabel#dragHandle {
+    color: #3a3a5e;
+    font-size: 18px;
+    font-weight: 900;
+    padding: 0;
+    background-color: transparent;
+}
+
+QLabel#dragHandle:hover {
+    color: #7a7aae;
+}
+
+/* ── Queue move buttons ─────────────────────────────────── */
+QPushButton#moveBtn {
+    background-color: transparent;
+    border: 1px solid transparent;
+    color: #4a4a7e;
+    padding: 2px 4px;
+    font-size: 10px;
+    font-weight: 700;
+    border-radius: 3px;
+    min-height: 0;
+}
+
+QPushButton#moveBtn:hover {
+    background-color: #0f3460;
+    border-color: #1a4a80;
+    color: #a0a0d0;
+}
+
+QPushButton#moveBtn:pressed {
+    background-color: #0a2a50;
+    color: #c0c0e0;
+}
+
+/* ── Queue drop indicator ───────────────────────────────── */
+QFrame#dropIndicator {
+    background-color: #e94560;
+    border: none;
+    border-radius: 1px;
+}

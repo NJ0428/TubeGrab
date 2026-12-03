@@ -6,9 +6,10 @@ from __future__ import annotations
 
 import os
 
-from PySide6.QtCore import Qt, Signal
-from PySide6.QtGui import QPixmap
+from PySide6.QtCore import QMimeData, QPoint, Qt, Signal
+from PySide6.QtGui import QDrag, QPixmap
 from PySide6.QtWidgets import (
+    QApplication,
     QFrame,
     QHBoxLayout,
     QLabel,
@@ -21,11 +22,69 @@ from PySide6.QtWidgets import (
 from app.models.download_task import DownloadTask
 from app.utils.i18n import tr
 
+# MIME type used for queue drag-and-drop reordering
+QUEUE_DRAG_MIME = "application/x-tubegrab-task-id"
+
+
+class _DragHandle(QLabel):
+    """Grip icon that initiates a drag-reorder operation on its parent item."""
+
+    def __init__(self, parent: "DownloadItemWidget") -> None:
+        super().__init__("⠿", parent)
+        self.setObjectName("dragHandle")
+        self.setFixedWidth(16)
+        self.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.setCursor(Qt.CursorShape.SizeVerCursor)
+        self.setToolTip(tr("Drag to reorder"))
+        self._drag_start: QPoint | None = None
+
+    def mousePressEvent(self, event) -> None:  # type: ignore[override]
+        if event.button() == Qt.MouseButton.LeftButton:
+            self._drag_start = event.position().toPoint()
+            event.accept()
+        else:
+            super().mousePressEvent(event)
+
+    def mouseMoveEvent(self, event) -> None:  # type: ignore[override]
+        if self._drag_start is not None and event.buttons() & Qt.MouseButton.LeftButton:
+            delta = (event.position().toPoint() - self._drag_start).manhattanLength()
+            if delta >= QApplication.startDragDistance():
+                self._do_drag()
+                self._drag_start = None
+                return
+        super().mouseMoveEvent(event)
+
+    def mouseReleaseEvent(self, event) -> None:  # type: ignore[override]
+        self._drag_start = None
+        super().mouseReleaseEvent(event)
+
+    def _do_drag(self) -> None:
+        parent_item = self.parent()
+        if not isinstance(parent_item, DownloadItemWidget):
+            return
+        drag = QDrag(self)
+        mime = QMimeData()
+        mime.setData(QUEUE_DRAG_MIME, parent_item.task_id.encode("utf-8"))
+        drag.setMimeData(mime)
+        pixmap = parent_item.grab()
+        if not pixmap.isNull():
+            scaled = pixmap.scaled(
+                min(pixmap.width(), 420),
+                pixmap.height(),
+                Qt.AspectRatioMode.KeepAspectRatio,
+                Qt.TransformationMode.SmoothTransformation,
+            )
+            drag.setPixmap(scaled)
+            drag.setHotSpot(QPoint(20, scaled.height() // 2))
+        drag.exec(Qt.DropAction.MoveAction)
+
 
 class DownloadItemWidget(QFrame):
     cancel_requested = Signal(str)
     open_file_requested = Signal(str)
     retry_requested = Signal(str)
+    move_top_requested = Signal(str)
+    move_bottom_requested = Signal(str)
 
     def __init__(self, task: DownloadTask, parent=None) -> None:
         super().__init__(parent)
@@ -35,10 +94,18 @@ class DownloadItemWidget(QFrame):
         self._build_ui()
         self.update_task(task)
 
+    @property
+    def task_id(self) -> str:
+        return self._task_id
+
     def _build_ui(self) -> None:
         outer = QHBoxLayout(self)
-        outer.setContentsMargins(10, 8, 10, 8)
-        outer.setSpacing(10)
+        outer.setContentsMargins(6, 8, 10, 8)
+        outer.setSpacing(8)
+
+        # Drag handle (shown only for pending items)
+        self._drag_handle = _DragHandle(self)
+        outer.addWidget(self._drag_handle)
 
         self._thumb_lbl = QLabel()
         self._thumb_lbl.setObjectName("thumbnailLabel")
@@ -89,6 +156,30 @@ class DownloadItemWidget(QFrame):
         btn_col.setSpacing(4)
         btn_col.setContentsMargins(0, 0, 0, 0)
 
+        # Move-to-top / move-to-bottom buttons (pending only)
+        move_row = QHBoxLayout()
+        move_row.setSpacing(2)
+        move_row.setContentsMargins(0, 0, 0, 0)
+
+        self._move_top_btn = QPushButton("▲")
+        self._move_top_btn.setObjectName("moveBtn")
+        self._move_top_btn.setFixedSize(30, 22)
+        self._move_top_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._move_top_btn.setToolTip(tr("Move to top of queue"))
+        self._move_top_btn.clicked.connect(lambda: self.move_top_requested.emit(self._task_id))
+        move_row.addWidget(self._move_top_btn)
+
+        self._move_bottom_btn = QPushButton("▼")
+        self._move_bottom_btn.setObjectName("moveBtn")
+        self._move_bottom_btn.setFixedSize(30, 22)
+        self._move_bottom_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._move_bottom_btn.setToolTip(tr("Move to bottom of queue"))
+        self._move_bottom_btn.clicked.connect(
+            lambda: self.move_bottom_requested.emit(self._task_id)
+        )
+        move_row.addWidget(self._move_bottom_btn)
+        btn_col.addLayout(move_row)
+
         self._cancel_btn = QPushButton(tr("Cancel"))
         self._cancel_btn.setObjectName("iconButton")
         self._cancel_btn.setFixedWidth(64)
@@ -135,10 +226,14 @@ class DownloadItemWidget(QFrame):
         status_key = task.status.capitalize()
         self._status_lbl.setText(tr(status_key))
 
+        is_pending = task.status == "pending"
         is_active = task.status in ("pending", "downloading")
         is_done = task.status == "completed"
         is_failed = task.status == "failed"
 
+        self._drag_handle.setVisible(is_pending)
+        self._move_top_btn.setVisible(is_pending)
+        self._move_bottom_btn.setVisible(is_pending)
         self._cancel_btn.setVisible(is_active)
         self._open_btn.setVisible(is_done)
         self._retry_btn.setVisible(is_failed)
@@ -156,6 +251,9 @@ class DownloadItemWidget(QFrame):
         self._cancel_btn.setText(tr("Cancel"))
         self._open_btn.setText(tr("Open File"))
         self._retry_btn.setText(tr("Retry"))
+        self._drag_handle.setToolTip(tr("Drag to reorder"))
+        self._move_top_btn.setToolTip(tr("Move to top of queue"))
+        self._move_bottom_btn.setToolTip(tr("Move to bottom of queue"))
 
     def set_thumbnail(self, pixmap: QPixmap) -> None:
         scaled = pixmap.scaled(
