@@ -231,4 +231,14 @@ class Downloader:
                     )
                     opts["postprocessors"] = existing_pp
 
+        # Thumbnail handling
+        if task.save_thumbnail or task.thumbnail_only:
+            opts["writethumbnail"] = True
+            existing_pp = opts.get("postprocessors", [])
+            existing_pp.append({"key": "FFmpegThumbnailsConvertor", "format": "jpg"})
+            opts["postprocessors"] = existing_pp
+            if task.thumbnail_only:
+                opts["skip_download"] = True
+                opts.pop("merge_output_format", None)
+
         return opts

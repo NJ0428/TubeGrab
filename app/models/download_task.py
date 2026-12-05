@@ -29,6 +29,8 @@ class DownloadTask:
     subtitle_format: str = ""                                  # "srt" or "vtt"
     subtitle_only: bool = False                                # download subtitle without video
     filename_template: str = ""   # empty = use app default from config
+    save_thumbnail: bool = False   # write thumbnail .jpg alongside the video
+    thumbnail_only: bool = False   # download thumbnail only (no video/audio)
 
     @property
     def total_bytes_str(self) -> str:
