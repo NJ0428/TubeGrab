@@ -9,6 +9,7 @@ from pathlib import Path
 
 from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtWidgets import (
+    QCheckBox,
     QComboBox,
     QDialog,
     QFileDialog,
@@ -33,8 +34,8 @@ from app.utils.validators import is_playlist_url, is_valid_url
 class BatchDialog(QDialog):
     """Dialog for pasting multiple YouTube URLs and queuing them at once."""
 
-    # (valid_urls, resolution, fmt, save_path)
-    batch_download_requested: Signal = Signal(list, str, str, str)
+    # (valid_urls, resolution, fmt, save_path, save_thumbnail, thumbnail_only)
+    batch_download_requested: Signal = Signal(list, str, str, str, bool, bool)
 
     def __init__(self, config: Config, parent=None) -> None:
         super().__init__(parent)
@@ -143,6 +144,33 @@ class BatchDialog(QDialog):
             QSpacerItem(0, 0, QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
         )
         root.addLayout(opts_row)
+
+        # Thumbnail options row
+        thumb_row = QHBoxLayout()
+        thumb_row.setSpacing(10)
+
+        thumb_lbl = QLabel(tr("Thumbnail:"))
+        thumb_row.addWidget(thumb_lbl)
+
+        self._save_thumbnail_check = QCheckBox(tr("Save thumbnail (.jpg)"))
+        self._save_thumbnail_check.setChecked(bool(self._config.get("save_thumbnail")))
+        thumb_row.addWidget(self._save_thumbnail_check)
+
+        self._thumbnail_only_check = QCheckBox(tr("Thumbnail only"))
+        self._thumbnail_only_check.setChecked(bool(self._config.get("thumbnail_only")))
+        thumb_row.addWidget(self._thumbnail_only_check)
+
+        thumb_row.addSpacerItem(
+            QSpacerItem(0, 0, QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
+        )
+        root.addLayout(thumb_row)
+
+        # Connect thumbnail checkbox logic
+        self._save_thumbnail_check.toggled.connect(self._on_save_thumbnail_changed)
+        self._thumbnail_only_check.toggled.connect(self._on_thumbnail_only_changed)
+        if bool(self._config.get("thumbnail_only")):
+            self._save_thumbnail_check.setChecked(True)
+            self._save_thumbnail_check.setEnabled(False)
 
         # Save path row
         path_row = QHBoxLayout()
@@ -328,6 +356,17 @@ class BatchDialog(QDialog):
         if folder:
             self._save_path_input.setText(folder)
 
+    def _on_save_thumbnail_changed(self, checked: bool) -> None:
+        if not checked:
+            self._thumbnail_only_check.setChecked(False)
+
+    def _on_thumbnail_only_changed(self, checked: bool) -> None:
+        if checked:
+            self._save_thumbnail_check.setChecked(True)
+            self._save_thumbnail_check.setEnabled(False)
+        else:
+            self._save_thumbnail_check.setEnabled(True)
+
     def _on_add_to_queue(self) -> None:
         text = self._text_edit.toPlainText()
         valid_urls, _, _ = self._parse_urls(text)
@@ -337,6 +376,10 @@ class BatchDialog(QDialog):
         resolution = self._resolution_combo.currentText()
         fmt = self._format_combo.currentText()
         save_path = self._save_path_input.text().strip()
+        save_thumbnail = self._save_thumbnail_check.isChecked()
+        thumbnail_only = self._thumbnail_only_check.isChecked()
 
-        self.batch_download_requested.emit(valid_urls, resolution, fmt, save_path)
+        self.batch_download_requested.emit(
+            valid_urls, resolution, fmt, save_path, save_thumbnail, thumbnail_only
+        )
         self.accept()
