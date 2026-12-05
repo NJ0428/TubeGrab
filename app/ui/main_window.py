@@ -17,6 +17,7 @@ from PySide6.QtGui import (
 )
 from PySide6.QtWidgets import (
     QApplication,
+    QCheckBox,
     QComboBox,
     QFileDialog,
     QFrame,
@@ -238,6 +239,8 @@ class MainWindow(QMainWindow):
         self._subtitle_langs: list[str] = []
         self._subtitle_format: str = ""
         self._subtitle_only: bool = False
+        self._save_thumbnail: bool = bool(self._config.get("save_thumbnail"))
+        self._thumbnail_only: bool = bool(self._config.get("thumbnail_only"))
         self._last_clipboard_url: str = ""  # tracks last detected URL to avoid repeat prompts
         self._had_active_downloads: bool = False  # used to detect "all downloads finished"
 
@@ -511,6 +514,34 @@ class MainWindow(QMainWindow):
         self._subtitle_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         row_sub.addWidget(self._subtitle_btn)
         layout.addLayout(row_sub)
+
+        # Thumbnail row
+        row_thumb = QHBoxLayout()
+        row_thumb.setSpacing(8)
+
+        self._thumb_lbl = QLabel(tr("Thumbnail:"))
+        self._thumb_lbl.setFixedWidth(78)
+        row_thumb.addWidget(self._thumb_lbl)
+
+        self._save_thumbnail_check = QCheckBox(tr("Save thumbnail (.jpg)"))
+        self._save_thumbnail_check.setChecked(self._save_thumbnail)
+        row_thumb.addWidget(self._save_thumbnail_check)
+
+        self._thumbnail_only_check = QCheckBox(tr("Thumbnail only"))
+        self._thumbnail_only_check.setChecked(self._thumbnail_only)
+        row_thumb.addWidget(self._thumbnail_only_check)
+
+        row_thumb.addSpacerItem(
+            QSpacerItem(0, 0, QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
+        )
+        layout.addLayout(row_thumb)
+
+        self._save_thumbnail_check.toggled.connect(self._on_thumbnail_check_changed)
+        self._thumbnail_only_check.toggled.connect(self._on_thumbnail_only_changed)
+        # Sync initial state
+        if self._thumbnail_only:
+            self._save_thumbnail_check.setChecked(True)
+            self._save_thumbnail_check.setEnabled(False)
 
         row2 = QHBoxLayout()
         row2.setSpacing(8)
@@ -820,6 +851,22 @@ class MainWindow(QMainWindow):
                 status += tr(" (subtitle only)")
             self._subtitle_status_lbl.setText(status)
 
+    def _on_thumbnail_check_changed(self, checked: bool) -> None:
+        """Update internal save_thumbnail state."""
+        self._save_thumbnail = checked
+        if not checked:
+            # Un-checking save_thumbnail also un-checks thumbnail_only
+            self._thumbnail_only_check.setChecked(False)
+
+    def _on_thumbnail_only_changed(self, checked: bool) -> None:
+        """When thumbnail_only is toggled, force save_thumbnail on/off."""
+        self._thumbnail_only = checked
+        if checked:
+            self._save_thumbnail_check.setChecked(True)
+            self._save_thumbnail_check.setEnabled(False)
+        else:
+            self._save_thumbnail_check.setEnabled(True)
+
     def _on_browse(self) -> None:
         current = self._save_path_input.text() or str(Path.home() / "Downloads")
         folder = QFileDialog.getExistingDirectory(
@@ -862,6 +909,8 @@ class MainWindow(QMainWindow):
             subtitle_format=self._subtitle_format,
             subtitle_only=self._subtitle_only,
             filename_template=self._config.get("filename_template") or "",
+            save_thumbnail=self._save_thumbnail,
+            thumbnail_only=self._thumbnail_only,
         )
 
         # Hand ownership to the manager and add the UI item
@@ -1131,6 +1180,8 @@ class MainWindow(QMainWindow):
         resolution: str,
         fmt: str,
         save_path: str,
+        save_thumbnail: bool = False,
+        thumbnail_only: bool = False,
     ) -> None:
         """Slot: user confirmed batch download — queue all valid URLs."""
         fmt_lower = fmt.lower()
@@ -1148,6 +1199,8 @@ class MainWindow(QMainWindow):
                 format=fmt_lower,
                 save_path=save_path,
                 filename_template=self._config.get("filename_template") or "",
+                save_thumbnail=save_thumbnail,
+                thumbnail_only=thumbnail_only,
             )
             self._download_manager.add_task(task)
             self.add_download_item(task)
