@@ -208,6 +208,14 @@ _KO: dict[str, str] = {
     "Download Selected ({})": "선택 다운로드 ({})",
     "Duration": "길이",
 
+    # ── Thumbnail ──────────────────────────────────────────────────────────
+    "Thumbnail:": "썸네일:",
+    "Save thumbnail (.jpg)": "썸네일 저장 (.jpg)",
+    "Thumbnail only": "썸네일만",
+    "── Thumbnail ──": "── 썸네일 ──",
+    "Save thumbnail (.jpg) with video by default": "기본적으로 영상과 함께 썸네일(.jpg) 저장",
+    "Thumbnail only by default (no video/audio)": "기본적으로 썸네일만 저장 (영상/오디오 제외)",
+
     # ── Subtitle dialog ────────────────────────────────────────────────────
     "Subtitle Options": "자막 옵션",
     "No subtitle information available. Languages will be requested as-is.":

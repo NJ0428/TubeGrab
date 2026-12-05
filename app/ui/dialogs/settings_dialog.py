@@ -206,6 +206,20 @@ class SettingsDialog(QDialog):
         self._speed_row_widget.setLayout(speed_row)
         form.addRow(QLabel(tr("Max speed:")), self._speed_row_widget)
 
+        # ── Thumbnail ─────────────────────────────────────────────────
+        thumb_lbl = QLabel(tr("── Thumbnail ──"))
+        thumb_lbl.setObjectName("sectionLabel")
+        form.addRow(thumb_lbl)
+
+        self._save_thumbnail_check = QCheckBox(tr("Save thumbnail (.jpg) with video by default"))
+        form.addRow("", self._save_thumbnail_check)
+
+        self._thumbnail_only_check = QCheckBox(tr("Thumbnail only by default (no video/audio)"))
+        form.addRow("", self._thumbnail_only_check)
+
+        self._save_thumbnail_check.toggled.connect(self._on_save_thumbnail_changed)
+        self._thumbnail_only_check.toggled.connect(self._on_thumbnail_only_changed)
+
         # ── After Download ────────────────────────────────────────────
         after_lbl = QLabel(tr("── After Download ──"))
         after_lbl.setObjectName("sectionLabel")
@@ -346,6 +360,15 @@ class SettingsDialog(QDialog):
         self._ytdlp_version_lbl.setText(get_ytdlp_version())
         self._auto_update_check.setChecked(bool(self._config.get("auto_update_ytdlp")))
 
+        # Thumbnail defaults
+        thumb_on = bool(self._config.get("save_thumbnail"))
+        thumb_only = bool(self._config.get("thumbnail_only"))
+        self._save_thumbnail_check.setChecked(thumb_on)
+        self._thumbnail_only_check.setChecked(thumb_only)
+        if thumb_only:
+            self._save_thumbnail_check.setChecked(True)
+            self._save_thumbnail_check.setEnabled(False)
+
     def _on_template_changed(self, text: str) -> None:
         """Update preview and error labels whenever the template text changes."""
         from app.utils.filename_template import (
@@ -378,6 +401,17 @@ class SettingsDialog(QDialog):
         new_text = current[:cursor_pos] + var + current[cursor_pos:]
         self._template_edit.setText(new_text)
         self._template_edit.setCursorPosition(cursor_pos + len(var))
+
+    def _on_save_thumbnail_changed(self, checked: bool) -> None:
+        if not checked:
+            self._thumbnail_only_check.setChecked(False)
+
+    def _on_thumbnail_only_changed(self, checked: bool) -> None:
+        if checked:
+            self._save_thumbnail_check.setChecked(True)
+            self._save_thumbnail_check.setEnabled(False)
+        else:
+            self._save_thumbnail_check.setEnabled(True)
 
     def _on_speed_limit_toggled(self, enabled: bool) -> None:
         """Enable or disable the speed input row based on the toggle."""
@@ -479,6 +513,10 @@ class SettingsDialog(QDialog):
         startup_min = self._startup_minimized_check.isChecked()
         self._config.set("run_on_startup", startup_on)
         self._config.set("startup_minimized", startup_min)
+
+        # Thumbnail defaults
+        self._config.set("save_thumbnail", self._save_thumbnail_check.isChecked())
+        self._config.set("thumbnail_only", self._thumbnail_only_check.isChecked())
 
         self._config.save()
 
