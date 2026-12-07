@@ -31,6 +31,7 @@ class DownloadTask:
     filename_template: str = ""   # empty = use app default from config
     save_thumbnail: bool = False   # write thumbnail .jpg alongside the video
     thumbnail_only: bool = False   # download thumbnail only (no video/audio)
+    cookies_file: str = ""         # path to cookies.txt (members-only / age-restricted)
 
     @property
     def total_bytes_str(self) -> str:

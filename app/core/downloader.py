@@ -200,6 +200,9 @@ class Downloader:
         if self._speed_limit_bytes:
             opts["ratelimit"] = self._speed_limit_bytes
 
+        if task.cookies_file:
+            opts["cookiefile"] = task.cookies_file
+
         if self._ffmpeg_path:
             opts["ffmpeg_location"] = self._ffmpeg_path
 
