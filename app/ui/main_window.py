@@ -807,6 +807,7 @@ class MainWindow(QMainWindow):
                 format=fmt_lower,
                 save_path=save_path,
                 filename_template=self._config.get("filename_template") or "",
+                cookies_file=self._config.get("cookies_file") or "",
             )
             self._download_manager.add_task(task)
             self.add_download_item(task)
@@ -911,6 +912,7 @@ class MainWindow(QMainWindow):
             filename_template=self._config.get("filename_template") or "",
             save_thumbnail=self._save_thumbnail,
             thumbnail_only=self._thumbnail_only,
+            cookies_file=self._config.get("cookies_file") or "",
         )
 
         # Hand ownership to the manager and add the UI item
@@ -1162,6 +1164,7 @@ class MainWindow(QMainWindow):
             format=fmt,
             save_path=save_path,
             filename_template=self._config.get("filename_template") or "",
+            cookies_file=self._config.get("cookies_file") or "",
         )
         self._download_manager.add_task(task)
         self.add_download_item(task)
@@ -1201,6 +1204,7 @@ class MainWindow(QMainWindow):
                 filename_template=self._config.get("filename_template") or "",
                 save_thumbnail=save_thumbnail,
                 thumbnail_only=thumbnail_only,
+                cookies_file=self._config.get("cookies_file") or "",
             )
             self._download_manager.add_task(task)
             self.add_download_item(task)
