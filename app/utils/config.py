@@ -37,6 +37,7 @@ _DEFAULTS: dict[str, Any] = {
     "startup_minimized": True,      # pass --minimized when launching at startup
     "save_thumbnail": False,        # save thumbnail .jpg alongside downloaded video
     "thumbnail_only": False,        # download thumbnail only (no video/audio)
+    "cookies_file": "",             # path to cookies.txt for members-only / age-restricted videos
 }
 
 

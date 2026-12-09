@@ -251,6 +251,21 @@ _KO: dict[str, str] = {
     "✔ Registered in startup": "✔ 시작 프로그램에 등록됨",
     "✗ Not registered": "✗ 등록 안 됨",
 
+    # ── Cookies ────────────────────────────────────────────────────────────
+    "── Cookies ──": "── 쿠키 ──",
+    "Use a cookies.txt file (exported from your browser) to download members-only, age-restricted, or login-required videos.":
+        "멤버십 전용, 연령 제한, 로그인 필요 영상을 다운로드하려면 브라우저에서 내보낸 cookies.txt 파일을 지정하세요.",
+    "Path to cookies.txt…": "cookies.txt 경로…",
+    "Cookies file:": "쿠키 파일:",
+    "Check Status": "상태 확인",
+    "Select Cookies File": "쿠키 파일 선택",
+    "No file selected": "파일이 선택되지 않음",
+    "✗ File not found": "✗ 파일을 찾을 수 없음",
+    "✗ File is empty": "✗ 파일이 비어 있음",
+    "✗ Cannot read file": "✗ 파일을 읽을 수 없음",
+    "✔ Valid cookies file": "✔ 유효한 쿠키 파일",
+    "⚠ Unknown format (may still work)": "⚠ 알 수 없는 형식 (작동할 수 있음)",
+
     # ── After Download ─────────────────────────────────────────────────────
     "── After Download ──": "── 다운로드 후 작업 ──",
     "When a download finishes:": "다운로드 완료 시:",
