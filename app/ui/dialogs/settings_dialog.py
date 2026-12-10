@@ -237,6 +237,44 @@ class SettingsDialog(QDialog):
         ])
         form.addRow(QLabel(tr("When all downloads finish:")), self._on_all_complete_combo)
 
+        # ── Cookies ───────────────────────────────────────────────────
+        cookies_lbl = QLabel(tr("── Cookies ──"))
+        cookies_lbl.setObjectName("sectionLabel")
+        form.addRow(cookies_lbl)
+
+        cookies_desc = QLabel(tr("Use a cookies.txt file (exported from your browser) to download members-only, age-restricted, or login-required videos."))
+        cookies_desc.setObjectName("infoMeta")
+        cookies_desc.setWordWrap(True)
+        form.addRow("", cookies_desc)
+
+        cookies_path_row = QHBoxLayout()
+        cookies_path_row.setSpacing(8)
+        self._cookies_edit = QLineEdit()
+        self._cookies_edit.setObjectName("savePathInput")
+        self._cookies_edit.setPlaceholderText(tr("Path to cookies.txt…"))
+        cookies_path_row.addWidget(self._cookies_edit)
+        cookies_browse_btn = QPushButton(tr("Browse…"))
+        cookies_browse_btn.setObjectName("iconButton")
+        cookies_browse_btn.setFixedWidth(80)
+        cookies_browse_btn.clicked.connect(self._on_cookies_browse)
+        cookies_path_row.addWidget(cookies_browse_btn)
+        form.addRow(QLabel(tr("Cookies file:")), cookies_path_row)
+
+        cookies_check_row = QHBoxLayout()
+        cookies_check_row.setSpacing(8)
+        self._cookies_check_btn = QPushButton(tr("Check Status"))
+        self._cookies_check_btn.setObjectName("fetchButton")
+        self._cookies_check_btn.setFixedWidth(110)
+        self._cookies_check_btn.clicked.connect(self._on_cookies_check)
+        cookies_check_row.addWidget(self._cookies_check_btn)
+        self._cookies_status_lbl = QLabel("")
+        self._cookies_status_lbl.setObjectName("infoMeta")
+        cookies_check_row.addWidget(self._cookies_status_lbl)
+        cookies_check_row.addStretch(1)
+        cookies_check_widget = QWidget()
+        cookies_check_widget.setLayout(cookies_check_row)
+        form.addRow("", cookies_check_widget)
+
         # ── yt-dlp ────────────────────────────────────────────────────
         ytdlp_lbl = QLabel(tr("── yt-dlp ──"))
         ytdlp_lbl.setObjectName("sectionLabel")
@@ -360,6 +398,10 @@ class SettingsDialog(QDialog):
         self._ytdlp_version_lbl.setText(get_ytdlp_version())
         self._auto_update_check.setChecked(bool(self._config.get("auto_update_ytdlp")))
 
+        # Cookies
+        self._cookies_edit.setText(self._config.get("cookies_file") or "")
+        self._cookies_status_lbl.setText("")
+
         # Thumbnail defaults
         thumb_on = bool(self._config.get("save_thumbnail"))
         thumb_only = bool(self._config.get("thumbnail_only"))
@@ -452,6 +494,57 @@ class SettingsDialog(QDialog):
         if folder:
             self._path_edit.setText(folder)
 
+    def _on_cookies_browse(self) -> None:
+        current = self._cookies_edit.text() or str(Path.home())
+        path, _ = QFileDialog.getOpenFileName(
+            self,
+            tr("Select Cookies File"),
+            current,
+            "Text files (*.txt);;All files (*)",
+        )
+        if path:
+            self._cookies_edit.setText(path)
+            self._cookies_status_lbl.setText("")
+
+    def _on_cookies_check(self) -> None:
+        path_str = self._cookies_edit.text().strip()
+        if not path_str:
+            self._cookies_status_lbl.setText(tr("No file selected"))
+            self._cookies_status_lbl.setObjectName("infoMeta")
+            self._cookies_status_lbl.setStyleSheet("")
+            return
+
+        p = Path(path_str)
+        if not p.exists():
+            self._cookies_status_lbl.setText(tr("✗ File not found"))
+            self._cookies_status_lbl.setObjectName("urlValidInvalid")
+            self._cookies_status_lbl.setStyleSheet("")
+            return
+
+        if p.stat().st_size == 0:
+            self._cookies_status_lbl.setText(tr("✗ File is empty"))
+            self._cookies_status_lbl.setObjectName("urlValidInvalid")
+            self._cookies_status_lbl.setStyleSheet("")
+            return
+
+        # Check for Netscape cookie format header
+        try:
+            with p.open("r", encoding="utf-8", errors="replace") as fh:
+                first_line = fh.readline()
+        except OSError:
+            self._cookies_status_lbl.setText(tr("✗ Cannot read file"))
+            self._cookies_status_lbl.setObjectName("urlValidInvalid")
+            self._cookies_status_lbl.setStyleSheet("")
+            return
+
+        if "Netscape HTTP Cookie File" in first_line or first_line.startswith("#"):
+            self._cookies_status_lbl.setText(tr("✔ Valid cookies file"))
+            self._cookies_status_lbl.setObjectName("urlValidValid")
+        else:
+            self._cookies_status_lbl.setText(tr("⚠ Unknown format (may still work)"))
+            self._cookies_status_lbl.setObjectName("infoMeta")
+        self._cookies_status_lbl.setStyleSheet("")
+
     def _on_accept(self) -> None:
         old_theme = (self._config.get("theme") or "dark").lower()
         old_lang = self._config.get("language") or "en"
@@ -513,6 +606,9 @@ class SettingsDialog(QDialog):
         startup_min = self._startup_minimized_check.isChecked()
         self._config.set("run_on_startup", startup_on)
         self._config.set("startup_minimized", startup_min)
+
+        # Cookies
+        self._config.set("cookies_file", self._cookies_edit.text().strip())
 
         # Thumbnail defaults
         self._config.set("save_thumbnail", self._save_thumbnail_check.isChecked())
