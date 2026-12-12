@@ -38,6 +38,7 @@ _DEFAULTS: dict[str, Any] = {
     "save_thumbnail": False,        # save thumbnail .jpg alongside downloaded video
     "thumbnail_only": False,        # download thumbnail only (no video/audio)
     "cookies_file": "",             # path to cookies.txt for members-only / age-restricted videos
+    "default_audio_bitrate": "192", # default bitrate for mp3/m4a: "128", "192", "320"
 }
 
 
