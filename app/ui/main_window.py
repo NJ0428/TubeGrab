@@ -488,9 +488,31 @@ class MainWindow(QMainWindow):
         row1.addWidget(self._format_combo)
 
         row1.addSpacerItem(
+            QSpacerItem(16, 0, QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Minimum)
+        )
+
+        self._bitrate_lbl = QLabel(tr("Quality:"))
+        self._bitrate_lbl.setFixedWidth(52)
+        row1.addWidget(self._bitrate_lbl)
+
+        self._bitrate_combo = QComboBox()
+        self._bitrate_combo.setObjectName("bitrateCombo")
+        self._bitrate_combo.addItems(["128 kbps", "192 kbps", "320 kbps"])
+        self._bitrate_combo.setFixedWidth(100)
+        self._bitrate_combo.setCursor(Qt.CursorShape.PointingHandCursor)
+        default_bitrate = self._config.get("default_audio_bitrate") or "192"
+        bitrate_idx = {"128": 0, "192": 1, "320": 2}.get(default_bitrate, 1)
+        self._bitrate_combo.setCurrentIndex(bitrate_idx)
+        row1.addWidget(self._bitrate_combo)
+
+        row1.addSpacerItem(
             QSpacerItem(0, 0, QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
         )
         layout.addLayout(row1)
+
+        # Show/hide bitrate widgets based on initial format
+        self._update_bitrate_visibility(self._format_combo.currentText())
+        self._format_combo.currentTextChanged.connect(self._update_bitrate_visibility)
 
         # Subtitle row
         row_sub = QHBoxLayout()
@@ -852,6 +874,12 @@ class MainWindow(QMainWindow):
                 status += tr(" (subtitle only)")
             self._subtitle_status_lbl.setText(status)
 
+    def _update_bitrate_visibility(self, fmt: str) -> None:
+        """Show bitrate selector only for audio-only formats (MP3, M4A)."""
+        visible = fmt.upper() in ("MP3", "M4A")
+        self._bitrate_lbl.setVisible(visible)
+        self._bitrate_combo.setVisible(visible)
+
     def _on_thumbnail_check_changed(self, checked: bool) -> None:
         """Update internal save_thumbnail state."""
         self._save_thumbnail = checked
@@ -900,6 +928,8 @@ class MainWindow(QMainWindow):
         resolution = self._resolution_combo.currentText()
         fmt = self._format_combo.currentText().lower()
         save_path = self._save_path_input.text().strip()
+        bitrate_text = self._bitrate_combo.currentText()  # e.g. "192 kbps"
+        audio_bitrate = bitrate_text.split()[0]  # "192"
 
         task = DownloadTask(
             video_info=video,
@@ -913,6 +943,7 @@ class MainWindow(QMainWindow):
             save_thumbnail=self._save_thumbnail,
             thumbnail_only=self._thumbnail_only,
             cookies_file=self._config.get("cookies_file") or "",
+            audio_bitrate=audio_bitrate,
         )
 
         # Hand ownership to the manager and add the UI item
@@ -1139,6 +1170,10 @@ class MainWindow(QMainWindow):
     def _on_settings_changed(self) -> None:
         default_path = self._config.get("download_path") or str(Path.home() / "Downloads")
         self._save_path_input.setText(default_path)
+        # Sync default audio bitrate from settings
+        default_bitrate = self._config.get("default_audio_bitrate") or "192"
+        bitrate_idx = {"128": 0, "192": 1, "320": 2}.get(default_bitrate, 1)
+        self._bitrate_combo.setCurrentIndex(bitrate_idx)
         logger.debug("Settings reloaded into main window")
 
     def _on_language_changed(self, lang: str) -> None:
@@ -1362,6 +1397,7 @@ class MainWindow(QMainWindow):
         self._dl_options_lbl.setText(tr("DOWNLOAD OPTIONS"))
         self._res_lbl.setText(tr("Resolution:"))
         self._fmt_lbl.setText(tr("Format:"))
+        self._bitrate_lbl.setText(tr("Quality:"))
         self._sub_lbl.setText(tr("Subtitles:"))
         self._subtitle_btn.setText(tr("Configure\u2026"))
         self._save_path_lbl.setText(tr("Save to:"))
