@@ -211,7 +211,7 @@ class Downloader:
                 {
                     "key": "FFmpegExtractAudio",
                     "preferredcodec": task.format,  # "mp3" or "m4a"
-                    "preferredquality": "192",
+                    "preferredquality": task.audio_bitrate,
                 }
             ]
         else:

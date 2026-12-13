@@ -32,6 +32,7 @@ class DownloadTask:
     save_thumbnail: bool = False   # write thumbnail .jpg alongside the video
     thumbnail_only: bool = False   # download thumbnail only (no video/audio)
     cookies_file: str = ""         # path to cookies.txt (members-only / age-restricted)
+    audio_bitrate: str = "192"     # kbps for mp3/m4a: "128", "192", "320"
 
     @property
     def total_bytes_str(self) -> str:
