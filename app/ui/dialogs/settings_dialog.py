@@ -74,7 +74,14 @@ class SettingsDialog(QDialog):
         # Default format
         self._format_combo = QComboBox()
         self._format_combo.addItems(["MP4", "WEBM", "MP3", "M4A"])
+        self._format_combo.currentTextChanged.connect(self._on_default_format_changed)
         form.addRow(QLabel(tr("Default format:")), self._format_combo)
+
+        # Default audio bitrate
+        self._bitrate_combo = QComboBox()
+        self._bitrate_combo.addItems(["128 kbps", "192 kbps", "320 kbps"])
+        self._bitrate_lbl = QLabel(tr("Default audio bitrate:"))
+        form.addRow(self._bitrate_lbl, self._bitrate_combo)
 
         # Max concurrent downloads
         self._concurrent_spin = QSpinBox()
@@ -334,6 +341,11 @@ class SettingsDialog(QDialog):
         if fmt_idx >= 0:
             self._format_combo.setCurrentIndex(fmt_idx)
 
+        bitrate = self._config.get("default_audio_bitrate") or "192"
+        bitrate_idx = {"128": 0, "192": 1, "320": 2}.get(bitrate, 1)
+        self._bitrate_combo.setCurrentIndex(bitrate_idx)
+        self._on_default_format_changed(fmt)
+
         self._concurrent_spin.setValue(
             int(self._config.get("max_concurrent_downloads") or 3)
         )
@@ -483,6 +495,12 @@ class SettingsDialog(QDialog):
             self._startup_status_lbl.setObjectName("infoMeta")
         self._startup_status_lbl.setStyleSheet("")
 
+    def _on_default_format_changed(self, fmt: str) -> None:
+        """Show bitrate row only when an audio format is selected as default."""
+        is_audio = fmt.upper() in ("MP3", "M4A")
+        self._bitrate_lbl.setVisible(is_audio)
+        self._bitrate_combo.setVisible(is_audio)
+
     def _on_browse(self) -> None:
         current = self._path_edit.text() or str(Path.home() / "Downloads")
         folder = QFileDialog.getExistingDirectory(
@@ -558,6 +576,8 @@ class SettingsDialog(QDialog):
             "default_format",
             self._format_combo.currentText().lower(),
         )
+        bitrate_text = self._bitrate_combo.currentText()  # e.g. "192 kbps"
+        self._config.set("default_audio_bitrate", bitrate_text.split()[0])
         self._config.set("max_concurrent_downloads", self._concurrent_spin.value())
 
         # Theme — resolve display text back to internal value
