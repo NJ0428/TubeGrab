@@ -60,6 +60,7 @@ from app.ui.dialogs.subtitle_dialog import SubtitleDialog
 from app.utils.config import Config
 from app.utils.i18n import set_language, tr
 from app.utils.logger import get_logger
+from app.utils.system_theme import SystemThemeWatcher, get_system_theme
 from app.utils.validators import is_playlist_url, is_valid_url
 from app.workers.metadata_worker import MetadataWorker
 from app.workers.playlist_worker import PlaylistWorker
@@ -231,7 +232,11 @@ class MainWindow(QMainWindow):
         self._config.load()
         self._history_manager = HistoryManager()
         self._history_manager.load()
-        self._current_theme: str = self._config.get("theme") or "dark"
+        theme_mode = self._config.get("theme_mode") or "dark"
+        self._current_theme: str = (
+            get_system_theme() if theme_mode == "system"
+            else theme_mode
+        )
         self._video_info: VideoInfo | None = None
         self._download_items: dict[str, DownloadItemWidget] = {}
         self._metadata_worker: MetadataWorker | None = None
@@ -272,6 +277,11 @@ class MainWindow(QMainWindow):
         self._tray_icon.resume_requested.connect(self._on_tray_resume)
         self._tray_icon.show()
         self._force_quit: bool = False  # True when tray Exit is clicked
+
+        # System theme watcher — polls Windows registry every 2 s
+        self._system_theme_watcher = SystemThemeWatcher(parent=self)
+        self._system_theme_watcher.theme_changed.connect(self._on_system_theme_changed)
+        self._system_theme_watcher.start()
 
         self._update_worker: UpdateWorker | None = None
         # Schedule startup update check after window is shown (2s delay)
@@ -1022,6 +1032,11 @@ class MainWindow(QMainWindow):
             video_title = task.video_info.title if task else task_id
             self._tray_icon.show_download_notification(video_title)
 
+        # Sound notification
+        if self._config.get("sound_on_complete"):
+            from app.utils.sound_player import play_sound
+            play_sound(self._config.get("sound_file") or "")
+
         # Per-file post-download action
         action = self._config.get("on_file_complete") or "nothing"
         if file_path and action == "open_file":
@@ -1156,9 +1171,17 @@ class MainWindow(QMainWindow):
         logger.info("Downloads resumed via tray")
 
     def _on_toggle_theme(self) -> None:
+        # Always switch to an explicit mode (overrides "system" if active)
         new_theme = "light" if self._current_theme == "dark" else "dark"
+        self._config.set("theme_mode", new_theme)
         self.load_theme(new_theme)
         logger.info("Theme toggled to: %s", new_theme)
+
+    def _on_system_theme_changed(self, system_theme: str) -> None:
+        """React to Windows system theme changes — only when mode is 'system'."""
+        if (self._config.get("theme_mode") or "dark") == "system":
+            self.load_theme(system_theme)
+            logger.info("System theme changed → applying: %s", system_theme)
 
     def _on_settings(self) -> None:
         dialog = SettingsDialog(self._config, parent=self)
@@ -1387,10 +1410,14 @@ class MainWindow(QMainWindow):
         self._settings_btn.setText(tr("⚙ Settings"))
         self._settings_btn.setToolTip(tr("Open settings"))
 
-        # Update theme button text based on current theme
+        # Update theme button text and tooltip based on current mode
         self._theme_btn.setText(
             tr("☀ Light") if self._current_theme == "dark" else tr("☾ Dark")
         )
+        if (self._config.get("theme_mode") or "dark") == "system":
+            self._theme_btn.setToolTip(tr("Following system theme — click to override"))
+        else:
+            self._theme_btn.setToolTip(tr("Toggle light / dark theme"))
 
         # Main sections
         self._video_url_lbl.setText(tr("VIDEO URL"))
@@ -1434,7 +1461,21 @@ class MainWindow(QMainWindow):
     # ------------------------------------------------------------------
 
     def load_theme(self, theme: str) -> None:
-        """Load and apply a QSS theme by name ('dark' or 'light')."""
+        """Load and apply a QSS theme.
+
+        *theme* can be ``'dark'``, ``'light'``, or ``'system'``.
+        When ``'system'`` is passed the actual theme is resolved from the
+        Windows registry and the system watcher is kept active.
+        """
+        # Resolve "system" to the actual current system theme
+        if theme == "system":
+            self._config.set("theme_mode", "system")
+            self._config.save()
+            theme = get_system_theme()
+        else:
+            # Explicit mode: update theme_mode so watcher doesn't override
+            self._config.set("theme_mode", theme)
+
         qss_path = _STYLES_DIR / f"{theme}.qss"
         if not qss_path.exists():
             logger.warning("Theme file not found: %s", qss_path)
@@ -1454,8 +1495,17 @@ class MainWindow(QMainWindow):
         self._config.set("theme", theme)
         self._config.save()
 
-        self._theme_btn.setText(tr("☀ Light") if theme == "dark" else tr("☾ Dark"))
-        logger.debug("Theme applied: %s", theme)
+        # Button tooltip hints at system-follow mode when active
+        theme_mode = self._config.get("theme_mode") or "dark"
+        if theme_mode == "system":
+            self._theme_btn.setText(
+                tr("☀ Light") if theme == "dark" else tr("☾ Dark")
+            )
+            self._theme_btn.setToolTip(tr("Following system theme — click to override"))
+        else:
+            self._theme_btn.setText(tr("☀ Light") if theme == "dark" else tr("☾ Dark"))
+            self._theme_btn.setToolTip(tr("Toggle light / dark theme"))
+        logger.debug("Theme applied: %s (mode=%s)", theme, theme_mode)
 
     # ------------------------------------------------------------------
     # Clipboard detection

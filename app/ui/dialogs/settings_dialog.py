@@ -22,6 +22,7 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
     QWidget,
     QDoubleSpinBox,
+    QSizePolicy,
 )
 
 from app.utils.config import Config
@@ -90,7 +91,11 @@ class SettingsDialog(QDialog):
 
         # Theme
         self._theme_combo = QComboBox()
-        self._theme_combo.addItems([tr("Dark"), tr("Light")])
+        self._theme_combo.addItems([
+            tr("Follow system"),
+            tr("Always dark"),
+            tr("Always light"),
+        ])
         form.addRow(QLabel(tr("Theme:")), self._theme_combo)
 
         # Language
@@ -123,6 +128,51 @@ class SettingsDialog(QDialog):
             tr("Show tray notification on download complete")
         )
         form.addRow("", self._tray_notify_check)
+
+        # ── Sound Notification ─────────────────────────────────────────
+        sound_lbl = QLabel(tr("── Sound Notification ──"))
+        sound_lbl.setObjectName("sectionLabel")
+        form.addRow(sound_lbl)
+
+        self._sound_check = QCheckBox(tr("Play sound on download complete"))
+        self._sound_check.toggled.connect(self._on_sound_toggled)
+        form.addRow("", self._sound_check)
+
+        # Sound file row: path input + Browse + Default + Preview
+        sound_file_row = QHBoxLayout()
+        sound_file_row.setSpacing(6)
+        self._sound_file_edit = QLineEdit()
+        self._sound_file_edit.setPlaceholderText(tr("Default chime (built-in)"))
+        self._sound_file_edit.setSizePolicy(
+            QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed
+        )
+        sound_file_row.addWidget(self._sound_file_edit)
+
+        self._sound_browse_btn = QPushButton(tr("Browse…"))
+        self._sound_browse_btn.setObjectName("iconButton")
+        self._sound_browse_btn.setFixedWidth(72)
+        self._sound_browse_btn.clicked.connect(self._on_sound_browse)
+        sound_file_row.addWidget(self._sound_browse_btn)
+
+        self._sound_default_btn = QPushButton(tr("Default"))
+        self._sound_default_btn.setObjectName("clearBtn")
+        self._sound_default_btn.setFixedWidth(60)
+        self._sound_default_btn.clicked.connect(
+            lambda: self._sound_file_edit.clear()
+        )
+        sound_file_row.addWidget(self._sound_default_btn)
+
+        self._sound_preview_btn = QPushButton(tr("▶"))
+        self._sound_preview_btn.setObjectName("iconButton")
+        self._sound_preview_btn.setFixedWidth(32)
+        self._sound_preview_btn.setToolTip(tr("Preview sound"))
+        self._sound_preview_btn.clicked.connect(self._on_sound_preview)
+        sound_file_row.addWidget(self._sound_preview_btn)
+
+        sound_file_widget = QWidget()
+        sound_file_widget.setLayout(sound_file_row)
+        form.addRow(QLabel(tr("Sound file:")), sound_file_widget)
+        self._sound_file_widget = sound_file_widget
 
         # ── Startup ───────────────────────────────────────────────────
         startup_lbl = QLabel(tr("── Startup ──"))
@@ -350,8 +400,13 @@ class SettingsDialog(QDialog):
             int(self._config.get("max_concurrent_downloads") or 3)
         )
 
-        theme = (self._config.get("theme") or "dark").capitalize()
-        theme_idx = self._theme_combo.findText(tr(theme))
+        _theme_mode_map = {
+            "system": tr("Follow system"),
+            "dark": tr("Always dark"),
+            "light": tr("Always light"),
+        }
+        theme_mode = self._config.get("theme_mode") or "dark"
+        theme_idx = self._theme_combo.findText(_theme_mode_map.get(theme_mode, tr("Always dark")))
         if theme_idx >= 0:
             self._theme_combo.setCurrentIndex(theme_idx)
 
@@ -369,6 +424,12 @@ class SettingsDialog(QDialog):
         self._autofill_check.setChecked(bool(self._config.get("clipboard_auto_fill")))
         self._tray_check.setChecked(bool(self._config.get("minimize_to_tray")))
         self._tray_notify_check.setChecked(bool(self._config.get("tray_notifications")))
+
+        # Sound notification
+        sound_on = bool(self._config.get("sound_on_complete"))
+        self._sound_check.setChecked(sound_on)
+        self._sound_file_edit.setText(self._config.get("sound_file") or "")
+        self._on_sound_toggled(sound_on)
 
         # Startup
         from app.core.startup import is_registered
@@ -467,6 +528,28 @@ class SettingsDialog(QDialog):
         else:
             self._save_thumbnail_check.setEnabled(True)
 
+    def _on_sound_toggled(self, enabled: bool) -> None:
+        """Enable or disable the sound file row based on the checkbox."""
+        self._sound_file_widget.setEnabled(enabled)
+
+    def _on_sound_browse(self) -> None:
+        """Open a file dialog to choose a custom notification sound."""
+        current = self._sound_file_edit.text() or str(Path.home())
+        path, _ = QFileDialog.getOpenFileName(
+            self,
+            tr("Select Sound File"),
+            current,
+            "Audio files (*.wav *.mp3);;All files (*)",
+        )
+        if path:
+            self._sound_file_edit.setText(path)
+
+    def _on_sound_preview(self) -> None:
+        """Play the currently selected (or default) sound as a preview."""
+        from app.utils.sound_player import play_sound
+        path = self._sound_file_edit.text().strip()
+        play_sound(path)
+
     def _on_speed_limit_toggled(self, enabled: bool) -> None:
         """Enable or disable the speed input row based on the toggle."""
         self._speed_row_widget.setEnabled(enabled)
@@ -564,7 +647,7 @@ class SettingsDialog(QDialog):
         self._cookies_status_lbl.setStyleSheet("")
 
     def _on_accept(self) -> None:
-        old_theme = (self._config.get("theme") or "dark").lower()
+        old_theme_mode = self._config.get("theme_mode") or "dark"
         old_lang = self._config.get("language") or "en"
 
         self._config.set("download_path", self._path_edit.text().strip())
@@ -580,11 +663,17 @@ class SettingsDialog(QDialog):
         self._config.set("default_audio_bitrate", bitrate_text.split()[0])
         self._config.set("max_concurrent_downloads", self._concurrent_spin.value())
 
-        # Theme — resolve display text back to internal value
+        # Theme mode — resolve display text back to internal value
         theme_display = self._theme_combo.currentText()
-        theme_reverse = {tr("Dark"): "dark", tr("Light"): "light"}
-        new_theme = theme_reverse.get(theme_display, theme_display.lower())
-        self._config.set("theme", new_theme)
+        theme_mode_reverse = {
+            tr("Follow system"): "system",
+            tr("Always dark"): "dark",
+            tr("Always light"): "light",
+        }
+        new_theme_mode = theme_mode_reverse.get(theme_display, "dark")
+        self._config.set("theme_mode", new_theme_mode)
+        # Keep legacy "theme" key in sync for reference
+        new_theme = new_theme_mode  # may be "system", resolved by load_theme
 
         # Language
         lang_display = self._language_combo.currentText()
@@ -597,6 +686,8 @@ class SettingsDialog(QDialog):
         self._config.set("clipboard_auto_fill", self._autofill_check.isChecked())
         self._config.set("minimize_to_tray", self._tray_check.isChecked())
         self._config.set("tray_notifications", self._tray_notify_check.isChecked())
+        self._config.set("sound_on_complete", self._sound_check.isChecked())
+        self._config.set("sound_file", self._sound_file_edit.text().strip())
         self._config.set("filename_template", self._template_edit.text().strip())
         self._config.set("auto_update_ytdlp", self._auto_update_check.isChecked())
 
@@ -644,8 +735,8 @@ class SettingsDialog(QDialog):
             unregister()
 
         self.settings_changed.emit()
-        if new_theme != old_theme:
-            self.theme_changed.emit(new_theme)
+        if new_theme_mode != old_theme_mode:
+            self.theme_changed.emit(new_theme_mode)
         if new_lang != old_lang:
             self.language_changed.emit(new_lang)
 
