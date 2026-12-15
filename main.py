@@ -48,7 +48,12 @@ def main() -> int:
     # Load config to determine initial theme and language
     config = Config()
     config.load()
-    initial_theme = config.get("theme") or "dark"
+    theme_mode = config.get("theme_mode") or "dark"
+    if theme_mode == "system":
+        from app.utils.system_theme import get_system_theme
+        initial_theme = get_system_theme()
+    else:
+        initial_theme = theme_mode
     set_language(config.get("language") or "en")
 
     # Apply stylesheet before creating any widgets
