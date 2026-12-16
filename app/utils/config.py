@@ -21,6 +21,7 @@ _DEFAULTS: dict[str, Any] = {
     "default_format": "mp4",
     "max_concurrent_downloads": 3,
     "theme": "dark",
+    "theme_mode": "dark",          # theme mode: "system" | "dark" | "light"
     "notify_on_complete": True,
     "clipboard_detection": True,   # auto-detect YouTube URLs from clipboard on focus
     "clipboard_auto_fill": False,  # True = auto-fill silently, False = show confirmation banner
@@ -39,6 +40,8 @@ _DEFAULTS: dict[str, Any] = {
     "thumbnail_only": False,        # download thumbnail only (no video/audio)
     "cookies_file": "",             # path to cookies.txt for members-only / age-restricted videos
     "default_audio_bitrate": "192", # default bitrate for mp3/m4a: "128", "192", "320"
+    "sound_on_complete": True,      # play notification sound when a download finishes
+    "sound_file": "",               # path to custom .wav/.mp3; empty = use bundled chime
 }
 
 
@@ -70,6 +73,9 @@ class Config:
                 # Merge stored values on top of defaults so new keys always exist
                 for key, default_value in _DEFAULTS.items():
                     self._data[key] = stored.get(key, default_value)
+                # Migrate: if theme_mode was never saved, derive it from "theme"
+                if "theme_mode" not in stored and "theme" in stored:
+                    self._data["theme_mode"] = stored["theme"]
                 logger.debug("Config loaded from %s", _CONFIG_FILE)
             else:
                 logger.debug("No config file found; using defaults")
