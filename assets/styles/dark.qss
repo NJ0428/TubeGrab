@@ -712,3 +712,131 @@ QFrame#dropIndicator {
     border: none;
     border-radius: 1px;
 }
+
+/* ── Mini Player ─────────────────────────────────────────── */
+QWidget#miniPlayer {
+    background-color: #16213e;
+    border: 1px solid #0f3460;
+    border-radius: 10px;
+}
+
+QWidget#miniTitleBar {
+    background-color: #0f3460;
+    border-top-left-radius: 10px;
+    border-top-right-radius: 10px;
+}
+
+QLabel#miniAppTitle {
+    font-size: 14px;
+    font-weight: 700;
+    color: #e94560;
+    letter-spacing: 1px;
+    background-color: transparent;
+}
+
+QLabel#miniStats {
+    font-size: 11px;
+    color: #a0a0b0;
+    background-color: transparent;
+    padding-right: 4px;
+}
+
+QPushButton#miniControlBtn {
+    background-color: transparent;
+    border: none;
+    color: #a0a0b0;
+    font-size: 13px;
+    padding: 0;
+    border-radius: 4px;
+    min-height: 0;
+}
+
+QPushButton#miniControlBtn:hover {
+    background-color: #1a4a80;
+    color: #e0e0e0;
+}
+
+QPushButton#miniControlBtn:checked {
+    background-color: #e94560;
+    color: #ffffff;
+}
+
+QPushButton#miniCloseBtn {
+    background-color: transparent;
+    border: none;
+    color: #a0a0b0;
+    font-size: 13px;
+    padding: 0;
+    border-radius: 4px;
+    min-height: 0;
+}
+
+QPushButton#miniCloseBtn:hover {
+    background-color: #c93550;
+    color: #ffffff;
+}
+
+QFrame#miniSeparator {
+    background-color: #0f3460;
+    max-height: 1px;
+    min-height: 1px;
+    border: none;
+}
+
+QWidget#miniListWidget {
+    background-color: #16213e;
+}
+
+QFrame#miniDownloadRow {
+    background-color: #1a2550;
+    border: 1px solid #0f3460;
+    border-radius: 6px;
+}
+
+QFrame#miniDownloadRow:hover {
+    border-color: #1a4a80;
+    background-color: #1e2d60;
+}
+
+QLabel#miniRowTitle {
+    font-size: 12px;
+    font-weight: 600;
+    color: #e0e0e0;
+    background-color: transparent;
+}
+
+QLabel#miniRowMeta {
+    font-size: 11px;
+    color: #a0a0b0;
+    background-color: transparent;
+}
+
+QLabel#miniRowStatus {
+    font-size: 11px;
+    color: #a0a0b0;
+    background-color: transparent;
+}
+
+QLabel#miniEmptyLabel {
+    color: #5a5a7e;
+    font-size: 12px;
+    padding: 20px;
+    background-color: transparent;
+}
+
+QFrame#miniDownloadRow QProgressBar {
+    background-color: #0f2a50;
+    border: none;
+    border-radius: 2px;
+    min-height: 5px;
+    max-height: 5px;
+}
+
+QFrame#miniDownloadRow QProgressBar::chunk {
+    background-color: qlineargradient(
+        x1: 0, y1: 0, x2: 1, y2: 0,
+        stop: 0 #e94560,
+        stop: 1 #ff7090
+    );
+    border-radius: 2px;
+}

@@ -55,6 +55,7 @@ from app.ui.dialogs.ffmpeg_dialog import FfmpegWarningDialog
 from app.ui.dialogs.history_dialog import HistoryDialog
 from app.ui.dialogs.playlist_dialog import PlaylistDialog
 from app.ui.dialogs.settings_dialog import SettingsDialog
+from app.ui.mini_player import MiniPlayer
 from app.ui.tray_icon import TrayIcon
 from app.ui.dialogs.subtitle_dialog import SubtitleDialog
 from app.utils.config import Config
@@ -262,6 +263,10 @@ class MainWindow(QMainWindow):
         self._build_ui()
         self._connect_signals()
 
+        # Mini player (created after UI so download_manager is ready)
+        self._mini_player = MiniPlayer(self._download_manager, parent=self)
+        self._mini_player.expand_requested.connect(self._on_mini_expand)
+
         # Drag-and-drop: timer to debounce overlay hide on widget transitions
         self._drag_hide_timer = QTimer(self)
         self._drag_hide_timer.setSingleShot(True)
@@ -430,6 +435,13 @@ class MainWindow(QMainWindow):
         self._batch_btn.setFixedHeight(32)
         self._batch_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         layout.addWidget(self._batch_btn)
+
+        self._mini_btn = QPushButton(tr("⊟ Mini"))
+        self._mini_btn.setObjectName("iconButton")
+        self._mini_btn.setToolTip(tr("Switch to mini player mode"))
+        self._mini_btn.setFixedHeight(32)
+        self._mini_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        layout.addWidget(self._mini_btn)
 
         self._theme_btn = QPushButton(tr("☀ Light"))
         self._theme_btn.setObjectName("iconButton")
@@ -693,6 +705,7 @@ class MainWindow(QMainWindow):
         # App-level
         self._history_btn.clicked.connect(self._on_history)
         self._batch_btn.clicked.connect(self._on_batch)
+        self._mini_btn.clicked.connect(self._on_mini_mode)
         self._theme_btn.clicked.connect(self._on_toggle_theme)
         self._about_btn.clicked.connect(self._on_about)
         self._settings_btn.clicked.connect(self._on_settings)
@@ -1145,8 +1158,26 @@ class MainWindow(QMainWindow):
             dialog = PostCompleteDialog(action, parent=self)
             dialog.exec()
 
+    def _on_mini_mode(self) -> None:
+        """Switch to compact floating mini player mode."""
+        self._mini_player.sync_existing_tasks()
+        self.hide()
+        self._mini_player.show()
+        self._mini_player.raise_()
+        self._mini_player.activateWindow()
+        logger.info("Switched to mini player mode")
+
+    def _on_mini_expand(self) -> None:
+        """Return from mini player to main window."""
+        self._mini_player.hide()
+        self.show()
+        self.raise_()
+        self.activateWindow()
+        logger.info("Returned to main window from mini player")
+
     def _on_tray_show(self) -> None:
         """Restore window from tray."""
+        self._mini_player.hide()
         self.show()
         self.raise_()
         self.activateWindow()
@@ -1404,6 +1435,8 @@ class MainWindow(QMainWindow):
         self._history_btn.setToolTip(tr("View download history"))
         self._batch_btn.setText(tr("⊞ Batch"))
         self._batch_btn.setToolTip(tr("Add multiple URLs at once"))
+        self._mini_btn.setText(tr("⊟ Mini"))
+        self._mini_btn.setToolTip(tr("Switch to mini player mode"))
         self._theme_btn.setToolTip(tr("Toggle light / dark theme"))
         self._about_btn.setText(tr("ℹ About"))
         self._about_btn.setToolTip(tr("About TubeGrab"))
@@ -1451,6 +1484,7 @@ class MainWindow(QMainWindow):
         self._clipboard_banner.retranslate_ui()
         self._progress_card.retranslate_ui()
         self._tray_icon.retranslate_ui()
+        self._mini_player.retranslate_ui()
 
         # Download items
         for item in self._download_items.values():
