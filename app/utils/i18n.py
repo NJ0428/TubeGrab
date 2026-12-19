@@ -271,6 +271,12 @@ _KO: dict[str, str] = {
     "✔ Registered in startup": "✔ 시작 프로그램에 등록됨",
     "✗ Not registered": "✗ 등록 안 됨",
 
+    # ── URL History ────────────────────────────────────────────────────────
+    "── URL History ──": "── URL 기록 ──",
+    "Max saved URLs:": "최대 저장 URL 수:",
+    "Clear URL History": "URL 기록 전체 삭제",
+    "{} URLs saved": "{}개 URL 저장됨",
+
     # ── Cookies ────────────────────────────────────────────────────────────
     "── Cookies ──": "── 쿠키 ──",
     "Use a cookies.txt file (exported from your browser) to download members-only, age-restricted, or login-required videos.":

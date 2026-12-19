@@ -263,6 +263,10 @@ class MainWindow(QMainWindow):
         self._build_ui()
         self._connect_signals()
 
+        # Load URL history into autocomplete
+        url_history: list[str] = self._config.get("url_history") or []
+        self._url_input.set_history(url_history)
+
         # Mini player (created after UI so download_manager is ready)
         self._mini_player = MiniPlayer(self._download_manager, parent=self)
         self._mini_player.expand_requested.connect(self._on_mini_expand)
@@ -721,6 +725,18 @@ class MainWindow(QMainWindow):
     # Slot handlers — metadata
     # ------------------------------------------------------------------
 
+    def _add_url_to_history(self, url: str) -> None:
+        """Prepend *url* to URL history, deduplicate, enforce max, then persist."""
+        history: list[str] = list(self._config.get("url_history") or [])
+        # Remove existing occurrence so it moves to the front
+        history = [u for u in history if u != url]
+        history.insert(0, url)
+        max_entries: int = int(self._config.get("url_history_max") or 50)
+        history = history[:max_entries]
+        self._config.set("url_history", history)
+        self._config.save()
+        self._url_input.set_history(history)
+
     def _on_fetch_requested(self, url: str) -> None:
         """Handle fetch_requested signal from UrlInputWidget."""
         logger.info("Fetch info requested for: %s", url)
@@ -773,6 +789,7 @@ class MainWindow(QMainWindow):
         self._video_info_widget.show_info(video_info)
         self._info_card.setVisible(True)
         self._url_input.set_loading(False)
+        self._add_url_to_history(video_info.url)
 
         # Reset subtitle state for the new video
         self._subtitle_langs = []
@@ -813,6 +830,7 @@ class MainWindow(QMainWindow):
     def _on_playlist_finished(self, playlist_info: PlaylistInfo) -> None:
         """Slot: playlist metadata fetched successfully — open the selection dialog."""
         self._url_input.set_loading(False)
+        self._add_url_to_history(self._url_input.current_url())
         logger.info(
             "Playlist fetched — title=%r entries=%d",
             playlist_info.title,
