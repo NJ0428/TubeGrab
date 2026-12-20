@@ -294,6 +294,30 @@ class SettingsDialog(QDialog):
         ])
         form.addRow(QLabel(tr("When all downloads finish:")), self._on_all_complete_combo)
 
+        # ── URL History ───────────────────────────────────────────────
+        url_hist_lbl = QLabel(tr("── URL History ──"))
+        url_hist_lbl.setObjectName("sectionLabel")
+        form.addRow(url_hist_lbl)
+
+        self._url_history_max_spin = QSpinBox()
+        self._url_history_max_spin.setRange(10, 500)
+        self._url_history_max_spin.setSingleStep(10)
+        form.addRow(QLabel(tr("Max saved URLs:")), self._url_history_max_spin)
+
+        url_hist_btn_row = QHBoxLayout()
+        url_hist_btn_row.setSpacing(8)
+        self._clear_url_history_btn = QPushButton(tr("Clear URL History"))
+        self._clear_url_history_btn.setObjectName("clearBtn")
+        self._clear_url_history_btn.clicked.connect(self._on_clear_url_history)
+        url_hist_btn_row.addWidget(self._clear_url_history_btn)
+        self._url_history_count_lbl = QLabel("")
+        self._url_history_count_lbl.setObjectName("infoMeta")
+        url_hist_btn_row.addWidget(self._url_history_count_lbl)
+        url_hist_btn_row.addStretch(1)
+        url_hist_btn_widget = QWidget()
+        url_hist_btn_widget.setLayout(url_hist_btn_row)
+        form.addRow("", url_hist_btn_widget)
+
         # ── Cookies ───────────────────────────────────────────────────
         cookies_lbl = QLabel(tr("── Cookies ──"))
         cookies_lbl.setObjectName("sectionLabel")
@@ -475,6 +499,11 @@ class SettingsDialog(QDialog):
         self._cookies_edit.setText(self._config.get("cookies_file") or "")
         self._cookies_status_lbl.setText("")
 
+        # URL History
+        url_history_max = int(self._config.get("url_history_max") or 50)
+        self._url_history_max_spin.setValue(url_history_max)
+        self._refresh_url_history_count()
+
         # Thumbnail defaults
         thumb_on = bool(self._config.get("save_thumbnail"))
         thumb_only = bool(self._config.get("thumbnail_only"))
@@ -594,6 +623,15 @@ class SettingsDialog(QDialog):
         )
         if folder:
             self._path_edit.setText(folder)
+
+    def _refresh_url_history_count(self) -> None:
+        count = len(self._config.get("url_history") or [])
+        self._url_history_count_lbl.setText(tr("{} URLs saved").format(count))
+
+    def _on_clear_url_history(self) -> None:
+        self._config.set("url_history", [])
+        self._config.save()
+        self._refresh_url_history_count()
 
     def _on_cookies_browse(self) -> None:
         current = self._cookies_edit.text() or str(Path.home())
@@ -720,6 +758,9 @@ class SettingsDialog(QDialog):
 
         # Cookies
         self._config.set("cookies_file", self._cookies_edit.text().strip())
+
+        # URL History
+        self._config.set("url_history_max", self._url_history_max_spin.value())
 
         # Thumbnail defaults
         self._config.set("save_thumbnail", self._save_thumbnail_check.isChecked())

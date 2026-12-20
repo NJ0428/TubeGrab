@@ -42,6 +42,8 @@ _DEFAULTS: dict[str, Any] = {
     "default_audio_bitrate": "192", # default bitrate for mp3/m4a: "128", "192", "320"
     "sound_on_complete": True,      # play notification sound when a download finishes
     "sound_file": "",               # path to custom .wav/.mp3; empty = use bundled chime
+    "url_history": [],              # list of previously entered URLs for autocomplete
+    "url_history_max": 50,          # maximum number of URLs to keep in history
 }
 
 
