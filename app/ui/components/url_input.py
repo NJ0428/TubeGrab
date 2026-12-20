@@ -4,9 +4,10 @@ URL input widget with clipboard paste, validity indicator, and fetch trigger.
 
 from __future__ import annotations
 
-from PySide6.QtCore import Signal, Qt
+from PySide6.QtCore import QStringListModel, Signal, Qt
 from PySide6.QtWidgets import (
     QApplication,
+    QCompleter,
     QHBoxLayout,
     QLabel,
     QLineEdit,
@@ -26,6 +27,7 @@ class UrlInputWidget(QWidget):
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
+        self._completer_model = QStringListModel(self)
         self._build_ui()
         self._connect_signals()
 
@@ -41,6 +43,13 @@ class UrlInputWidget(QWidget):
         self._url_edit.setObjectName("urlLineEdit")
         self._url_edit.setPlaceholderText(tr("Enter YouTube URL…"))
         self._url_edit.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+
+        completer = QCompleter(self._completer_model, self)
+        completer.setCaseSensitivity(Qt.CaseSensitivity.CaseInsensitive)
+        completer.setFilterMode(Qt.MatchFlag.MatchContains)
+        completer.setCompletionMode(QCompleter.CompletionMode.PopupCompletion)
+        self._url_edit.setCompleter(completer)
+
         input_row.addWidget(self._url_edit)
 
         self._paste_btn = QPushButton(tr("Paste"))
@@ -130,6 +139,10 @@ class UrlInputWidget(QWidget):
             self._fetch_btn.setEnabled(False)
         else:
             self._on_text_changed(self._url_edit.text())
+
+    def set_history(self, urls: list[str]) -> None:
+        """Update the autocomplete history list."""
+        self._completer_model.setStringList(urls)
 
     def set_url(self, url: str) -> None:
         """Set the URL text field (e.g. from a drag-and-drop operation)."""
