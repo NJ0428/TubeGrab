@@ -51,6 +51,7 @@ from app.ui.components.url_input import UrlInputWidget
 from app.ui.components.video_info import VideoInfoWidget
 from app.ui.dialogs.about_dialog import AboutDialog
 from app.ui.dialogs.batch_dialog import BatchDialog
+from app.ui.dialogs.channel_dialog import ChannelDialog
 from app.ui.dialogs.ffmpeg_dialog import FfmpegWarningDialog
 from app.ui.dialogs.history_dialog import HistoryDialog
 from app.ui.dialogs.playlist_dialog import PlaylistDialog
@@ -58,6 +59,7 @@ from app.ui.dialogs.settings_dialog import SettingsDialog
 from app.ui.mini_player import MiniPlayer
 from app.ui.tray_icon import TrayIcon
 from app.ui.dialogs.subtitle_dialog import SubtitleDialog
+from app.core.subscription_manager import SubscriptionManager
 from app.utils.config import Config
 from app.utils.i18n import set_language, tr
 from app.utils.logger import get_logger
@@ -233,6 +235,7 @@ class MainWindow(QMainWindow):
         self._config.load()
         self._history_manager = HistoryManager()
         self._history_manager.load()
+        self._subscription_manager = SubscriptionManager()
         theme_mode = self._config.get("theme_mode") or "dark"
         self._current_theme: str = (
             get_system_theme() if theme_mode == "system"
@@ -439,6 +442,13 @@ class MainWindow(QMainWindow):
         self._batch_btn.setFixedHeight(32)
         self._batch_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         layout.addWidget(self._batch_btn)
+
+        self._channel_btn = QPushButton(tr("☆ Channels"))
+        self._channel_btn.setObjectName("iconButton")
+        self._channel_btn.setToolTip(tr("Manage channel subscriptions"))
+        self._channel_btn.setFixedHeight(32)
+        self._channel_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        layout.addWidget(self._channel_btn)
 
         self._mini_btn = QPushButton(tr("⊟ Mini"))
         self._mini_btn.setObjectName("iconButton")
@@ -709,6 +719,7 @@ class MainWindow(QMainWindow):
         # App-level
         self._history_btn.clicked.connect(self._on_history)
         self._batch_btn.clicked.connect(self._on_batch)
+        self._channel_btn.clicked.connect(self._on_channels)
         self._mini_btn.clicked.connect(self._on_mini_mode)
         self._theme_btn.clicked.connect(self._on_toggle_theme)
         self._about_btn.clicked.connect(self._on_about)
@@ -1326,6 +1337,49 @@ class MainWindow(QMainWindow):
             fmt_lower,
         )
 
+    def _on_channels(self) -> None:
+        """Open the ChannelDialog for managing channel subscriptions."""
+        dialog = ChannelDialog(self._subscription_manager, self._config, parent=self)
+        dialog.download_requested.connect(self._on_channel_download_requested)
+        dialog.exec()
+
+    def _on_channel_download_requested(
+        self,
+        urls: list,
+        resolution: str,
+        fmt: str,
+        save_path: str,
+    ) -> None:
+        """Slot: channel refresh found new videos — queue them for download."""
+        fmt_lower = fmt.lower()
+        for url in urls:
+            vi = VideoInfo(
+                url=url,
+                title=url,
+                channel="",
+                duration=0,
+                thumbnail_url="",
+            )
+            task = DownloadTask(
+                video_info=vi,
+                resolution=resolution,
+                format=fmt_lower,
+                save_path=save_path,
+                filename_template=self._config.get("filename_template") or "",
+                cookies_file=self._config.get("cookies_file") or "",
+            )
+            self._download_manager.add_task(task)
+            self.add_download_item(task)
+
+        count = len(urls)
+        self._status_bar.showMessage(
+            tr("Channel subscriptions queued: {} video(s)").format(count), 5000
+        )
+        logger.info(
+            "Channel download queued — count=%d resolution=%s format=%s",
+            count, resolution, fmt_lower,
+        )
+
     def _on_about(self) -> None:
         """Open the About dialog."""
         dialog = AboutDialog(parent=self)
@@ -1453,6 +1507,8 @@ class MainWindow(QMainWindow):
         self._history_btn.setToolTip(tr("View download history"))
         self._batch_btn.setText(tr("⊞ Batch"))
         self._batch_btn.setToolTip(tr("Add multiple URLs at once"))
+        self._channel_btn.setText(tr("☆ Channels"))
+        self._channel_btn.setToolTip(tr("Manage channel subscriptions"))
         self._mini_btn.setText(tr("⊟ Mini"))
         self._mini_btn.setToolTip(tr("Switch to mini player mode"))
         self._theme_btn.setToolTip(tr("Toggle light / dark theme"))
