@@ -78,6 +78,7 @@ class MetadataFetcher:
         )
         duration: int = int(info.get("duration") or 0)
         thumbnail_url: str = info.get("thumbnail") or ""
+        upload_date: str = info.get("upload_date") or ""
         raw_formats: list[dict] = info.get("formats") or []
 
         # --- Derive available resolutions ---
@@ -97,6 +98,7 @@ class MetadataFetcher:
             formats=raw_formats,
             available_resolutions=available_resolutions,
             available_subtitles=available_subtitles,
+            upload_date=upload_date,
         )
         logger.info(
             "Metadata fetched — title=%r channel=%r duration=%d resolutions=%s",
