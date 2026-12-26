@@ -40,6 +40,7 @@ _DEFAULTS: dict[str, Any] = {
     "thumbnail_only": False,        # download thumbnail only (no video/audio)
     "cookies_file": "",             # path to cookies.txt for members-only / age-restricted videos
     "default_audio_bitrate": "192", # default bitrate for mp3/m4a: "128", "192", "320"
+    "auto_tag": True,               # write ID3/MP4 metadata tags after MP3/M4A download
     "sound_on_complete": True,      # play notification sound when a download finishes
     "sound_file": "",               # path to custom .wav/.mp3; empty = use bundled chime
     "url_history": [],              # list of previously entered URLs for autocomplete

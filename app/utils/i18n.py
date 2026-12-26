@@ -357,6 +357,47 @@ _KO: dict[str, str] = {
     "Exit": "종료",
     "TubeGrab — {} download(s) active": "TubeGrab — {}개 다운로드 중",
     "Download failed: {}\n{}": "다운로드 실패: {}\n{}",
+
+    # ── Audio metadata tags ────────────────────────────────────────────
+    "── Audio Tags ──": "── 오디오 태그 ──",
+    "Auto-tag MP3/M4A with metadata after download":
+        "다운로드 후 MP3/M4A 파일에 메타데이터 자동 삽입",
+    "Tags written: title, artist, album art, genre, year":
+        "삽입 항목: 제목, 아티스트, 앨범아트, 장르, 연도",
+    "mutagen not installed — tags will not be written":
+        "mutagen 미설치 — 태그 삽입 불가",
+    "mutagen installed": "mutagen 설치됨",
+    "mutagen status:": "mutagen 상태:",
+    "Install mutagen": "mutagen 설치",
+    "Installing…": "설치 중…",
+    "Install failed: {}": "설치 실패: {}",
+
+    # ── Scheduled downloads ────────────────────────────────────────────
+    "⏰ Schedule": "⏰ 예약",
+    "Manage scheduled downloads": "예약 다운로드 관리",
+    "Scheduled Downloads": "예약 다운로드",
+    "SCHEDULED DOWNLOADS": "예약 다운로드",
+    "+ Add Schedule": "+ 예약 추가",
+    "Add Schedule": "예약 추가",
+    "Edit Schedule": "예약 편집",
+    "Video URL:": "비디오 URL:",
+    "Scheduled Time:": "예약 시간:",
+    "Repeat:": "반복:",
+    "Once": "한 번",
+    "Daily": "매일",
+    "Weekly": "매주",
+    "URL / Title": "URL / 제목",
+    "Scheduled Time": "예약 시간",
+    "Repeat": "반복",
+    "Next Run": "다음 실행",
+    "Remove Schedule": "예약 삭제",
+    "Remove scheduled download for {}?": "{}의 예약 다운로드를 삭제할까요?",
+    "Schedule added.": "예약이 추가되었습니다.",
+    "Schedule removed.": "예약이 삭제되었습니다.",
+    "Schedule updated.": "예약이 업데이트되었습니다.",
+    "Done": "완료됨",
+    "Disabled": "비활성",
+    "Scheduled download triggered: {}": "예약 다운로드 시작: {}",
 }
 
 
