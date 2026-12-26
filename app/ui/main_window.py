@@ -52,6 +52,7 @@ from app.ui.components.video_info import VideoInfoWidget
 from app.ui.dialogs.about_dialog import AboutDialog
 from app.ui.dialogs.batch_dialog import BatchDialog
 from app.ui.dialogs.channel_dialog import ChannelDialog
+from app.ui.dialogs.schedule_dialog import ScheduleDialog
 from app.ui.dialogs.ffmpeg_dialog import FfmpegWarningDialog
 from app.ui.dialogs.history_dialog import HistoryDialog
 from app.ui.dialogs.playlist_dialog import PlaylistDialog
@@ -60,6 +61,8 @@ from app.ui.mini_player import MiniPlayer
 from app.ui.tray_icon import TrayIcon
 from app.ui.dialogs.subtitle_dialog import SubtitleDialog
 from app.core.subscription_manager import SubscriptionManager
+from app.core.schedule_manager import ScheduleManager
+from app.workers.schedule_worker import ScheduleWorker
 from app.utils.config import Config
 from app.utils.i18n import set_language, tr
 from app.utils.logger import get_logger
@@ -236,6 +239,7 @@ class MainWindow(QMainWindow):
         self._history_manager = HistoryManager()
         self._history_manager.load()
         self._subscription_manager = SubscriptionManager()
+        self._schedule_manager = ScheduleManager()
         theme_mode = self._config.get("theme_mode") or "dark"
         self._current_theme: str = (
             get_system_theme() if theme_mode == "system"
@@ -304,6 +308,11 @@ class MainWindow(QMainWindow):
             logger.info("ffmpeg detected at: %s", self._ffmpeg_path)
         else:
             logger.warning("ffmpeg not found — audio post-processing will be unavailable")
+
+        # Start the scheduled-download background checker
+        self._schedule_worker = ScheduleWorker(self._schedule_manager, parent=self)
+        self._schedule_worker.triggered.connect(self._on_schedule_triggered)
+        self._schedule_worker.start()
 
         logger.info("MainWindow initialised")
 
@@ -449,6 +458,13 @@ class MainWindow(QMainWindow):
         self._channel_btn.setFixedHeight(32)
         self._channel_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         layout.addWidget(self._channel_btn)
+
+        self._schedule_btn = QPushButton(tr("⏰ Schedule"))
+        self._schedule_btn.setObjectName("iconButton")
+        self._schedule_btn.setToolTip(tr("Manage scheduled downloads"))
+        self._schedule_btn.setFixedHeight(32)
+        self._schedule_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        layout.addWidget(self._schedule_btn)
 
         self._mini_btn = QPushButton(tr("⊟ Mini"))
         self._mini_btn.setObjectName("iconButton")
@@ -720,6 +736,7 @@ class MainWindow(QMainWindow):
         self._history_btn.clicked.connect(self._on_history)
         self._batch_btn.clicked.connect(self._on_batch)
         self._channel_btn.clicked.connect(self._on_channels)
+        self._schedule_btn.clicked.connect(self._on_schedule)
         self._mini_btn.clicked.connect(self._on_mini_mode)
         self._theme_btn.clicked.connect(self._on_toggle_theme)
         self._about_btn.clicked.connect(self._on_about)
@@ -882,6 +899,7 @@ class MainWindow(QMainWindow):
                 save_path=save_path,
                 filename_template=self._config.get("filename_template") or "",
                 cookies_file=self._config.get("cookies_file") or "",
+                auto_tag=self._should_auto_tag(fmt_lower),
             )
             self._download_manager.add_task(task)
             self.add_download_item(task)
@@ -996,6 +1014,7 @@ class MainWindow(QMainWindow):
             thumbnail_only=self._thumbnail_only,
             cookies_file=self._config.get("cookies_file") or "",
             audio_bitrate=audio_bitrate,
+            auto_tag=self._should_auto_tag(fmt),
         )
 
         # Hand ownership to the manager and add the UI item
@@ -1367,6 +1386,7 @@ class MainWindow(QMainWindow):
                 save_path=save_path,
                 filename_template=self._config.get("filename_template") or "",
                 cookies_file=self._config.get("cookies_file") or "",
+                auto_tag=self._should_auto_tag(fmt_lower),
             )
             self._download_manager.add_task(task)
             self.add_download_item(task)
@@ -1379,6 +1399,50 @@ class MainWindow(QMainWindow):
             "Channel download queued — count=%d resolution=%s format=%s",
             count, resolution, fmt_lower,
         )
+
+    def _should_auto_tag(self, fmt: str) -> bool:
+        """Return True if auto-tagging should be applied for the given format."""
+        return fmt.lower() in ("mp3", "m4a") and bool(self._config.get("auto_tag"))
+
+    def _on_schedule(self) -> None:
+        """Open the ScheduleDialog for managing scheduled downloads."""
+        dialog = ScheduleDialog(self._schedule_manager, self._config, parent=self)
+        dialog.exec()
+
+    def _on_schedule_triggered(
+        self,
+        schedule_id: str,
+        url: str,
+        resolution: str,
+        fmt: str,
+        save_path: str,
+    ) -> None:
+        """Slot: a scheduled download has become due — queue it."""
+        from pathlib import Path as _Path
+        effective_path = save_path or self._config.get("download_path") or str(_Path.home() / "Downloads")
+        vi = VideoInfo(
+            url=url,
+            title=url,
+            channel="",
+            duration=0,
+            thumbnail_url="",
+        )
+        fmt_lower = fmt.lower()
+        task = DownloadTask(
+            video_info=vi,
+            resolution=resolution,
+            format=fmt_lower,
+            save_path=effective_path,
+            filename_template=self._config.get("filename_template") or "",
+            cookies_file=self._config.get("cookies_file") or "",
+            auto_tag=self._should_auto_tag(fmt_lower),
+        )
+        self._download_manager.add_task(task)
+        self.add_download_item(task)
+        self._status_bar.showMessage(
+            tr("Scheduled download triggered: {}").format(url[:60]), 6000
+        )
+        logger.info("Scheduled download triggered: schedule_id=%s url=%s", schedule_id, url)
 
     def _on_about(self) -> None:
         """Open the About dialog."""
@@ -1861,6 +1925,10 @@ class MainWindow(QMainWindow):
         if self._update_worker is not None and self._update_worker.isRunning():
             self._update_worker.quit()
             self._update_worker.wait(5000)
+
+        self._schedule_worker.stop()
+        if self._schedule_worker.isRunning():
+            self._schedule_worker.wait(3000)
 
         self._tray_icon.hide()
         event.accept()

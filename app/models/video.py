@@ -17,6 +17,7 @@ class VideoInfo:
     formats: list[dict] = field(default_factory=list)
     available_resolutions: list[str] = field(default_factory=list)
     available_subtitles: dict[str, str] = field(default_factory=dict)
+    upload_date: str = ""       # "YYYYMMDD" string from yt-dlp, or ""
 
     @property
     def duration_str(self) -> str:
