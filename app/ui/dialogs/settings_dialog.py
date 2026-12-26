@@ -277,6 +277,34 @@ class SettingsDialog(QDialog):
         self._save_thumbnail_check.toggled.connect(self._on_save_thumbnail_changed)
         self._thumbnail_only_check.toggled.connect(self._on_thumbnail_only_changed)
 
+        # ── Audio Tags ────────────────────────────────────────────────
+        tags_lbl = QLabel(tr("── Audio Tags ──"))
+        tags_lbl.setObjectName("sectionLabel")
+        form.addRow(tags_lbl)
+
+        self._auto_tag_check = QCheckBox(tr("Auto-tag MP3/M4A with metadata after download"))
+        form.addRow("", self._auto_tag_check)
+
+        tags_desc = QLabel(tr("Tags written: title, artist, album art, genre, year"))
+        tags_desc.setObjectName("infoMeta")
+        form.addRow("", tags_desc)
+
+        # mutagen availability indicator + install button
+        mutagen_row = QHBoxLayout()
+        mutagen_row.setSpacing(8)
+        self._mutagen_status_lbl = QLabel("")
+        self._mutagen_status_lbl.setObjectName("infoMeta")
+        mutagen_row.addWidget(self._mutagen_status_lbl)
+        self._install_mutagen_btn = QPushButton(tr("Install mutagen"))
+        self._install_mutagen_btn.setObjectName("fetchButton")
+        self._install_mutagen_btn.setFixedWidth(130)
+        self._install_mutagen_btn.clicked.connect(self._on_install_mutagen)
+        mutagen_row.addWidget(self._install_mutagen_btn)
+        mutagen_row.addStretch(1)
+        mutagen_widget = QWidget()
+        mutagen_widget.setLayout(mutagen_row)
+        form.addRow(QLabel(tr("mutagen status:")), mutagen_widget)
+
         # ── After Download ────────────────────────────────────────────
         after_lbl = QLabel(tr("── After Download ──"))
         after_lbl.setObjectName("sectionLabel")
@@ -512,6 +540,10 @@ class SettingsDialog(QDialog):
         if thumb_only:
             self._save_thumbnail_check.setChecked(True)
             self._save_thumbnail_check.setEnabled(False)
+
+        # Audio Tags
+        self._auto_tag_check.setChecked(bool(self._config.get("auto_tag")))
+        self._refresh_mutagen_status()
 
     def _on_template_changed(self, text: str) -> None:
         """Update preview and error labels whenever the template text changes."""
@@ -766,6 +798,9 @@ class SettingsDialog(QDialog):
         self._config.set("save_thumbnail", self._save_thumbnail_check.isChecked())
         self._config.set("thumbnail_only", self._thumbnail_only_check.isChecked())
 
+        # Audio Tags
+        self._config.set("auto_tag", self._auto_tag_check.isChecked())
+
         self._config.save()
 
         # Apply startup registry change immediately
@@ -782,6 +817,59 @@ class SettingsDialog(QDialog):
             self.language_changed.emit(new_lang)
 
         self.accept()
+
+    # ------------------------------------------------------------------
+    # Audio Tags helpers
+    # ------------------------------------------------------------------
+
+    def _refresh_mutagen_status(self) -> None:
+        """Check whether mutagen is importable and update the status label."""
+        try:
+            import mutagen  # noqa: F401
+            self._mutagen_status_lbl.setText(tr("mutagen installed"))
+            self._mutagen_status_lbl.setStyleSheet("color: green;")
+            self._install_mutagen_btn.setVisible(False)
+        except ImportError:
+            self._mutagen_status_lbl.setText(tr("mutagen not installed — tags will not be written"))
+            self._mutagen_status_lbl.setStyleSheet("color: orange;")
+            self._install_mutagen_btn.setVisible(True)
+
+    def _on_install_mutagen(self) -> None:
+        """Install mutagen via pip in a background thread."""
+        import subprocess
+        import sys
+        self._install_mutagen_btn.setEnabled(False)
+        self._install_mutagen_btn.setText(tr("Installing…"))
+
+        from PySide6.QtCore import QThread, Signal as _Signal
+
+        class _PipThread(QThread):
+            done: _Signal = _Signal(bool, str)
+
+            def run(self) -> None:
+                try:
+                    result = subprocess.run(
+                        [sys.executable, "-m", "pip", "install", "mutagen"],
+                        capture_output=True, text=True, timeout=120,
+                    )
+                    if result.returncode == 0:
+                        self.done.emit(True, "")
+                    else:
+                        self.done.emit(False, result.stderr.strip()[:200])
+                except Exception as exc:
+                    self.done.emit(False, str(exc))
+
+        self._pip_thread = _PipThread(parent=self)
+        self._pip_thread.done.connect(self._on_mutagen_install_done)
+        self._pip_thread.start()
+
+    def _on_mutagen_install_done(self, success: bool, error: str) -> None:
+        self._install_mutagen_btn.setEnabled(True)
+        self._install_mutagen_btn.setText(tr("Install mutagen"))
+        if success:
+            self._refresh_mutagen_status()
+        else:
+            self._mutagen_status_lbl.setText(tr("Install failed: {}").format(error))
 
     def _on_update_now(self) -> None:
         """Start a manual yt-dlp update in the background."""
