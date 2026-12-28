@@ -7,6 +7,7 @@ from __future__ import annotations
 from PySide6.QtCore import QThread, Signal
 
 from app.core.downloader import Downloader
+from app.core.tag_writer import write_tags
 from app.models.download_task import DownloadTask
 from app.utils.logger import get_logger
 
@@ -98,6 +99,10 @@ class DownloadWorker(QThread):
                 cancel_check=cancel_check,
             )
             logger.info("DownloadWorker finished — task_id=%s path=%s", task_id, _filepath)
+
+            if self._task.auto_tag and _filepath:
+                write_tags(_filepath, self._task)
+
             self.finished.emit(task_id, _filepath or "")
         except Exception as exc:
             msg = str(exc)
