@@ -21,6 +21,8 @@ _KO: dict[str, str] = {
     # ── Top bar ────────────────────────────────────────────────────────────
     "🕐 History": "🕐 기록",
     "⊞ Batch": "⊞ 일괄",
+    "⊟ Pre-Queue": "⊟ 사전 큐",
+    "Pre-load URLs with metadata preview": "메타데이터 미리보기로 URL 사전 적재",
     "⊟ Mini": "⊟ 미니",
     "☀ Light": "☀ 라이트",
     "☾ Dark": "☾ 다크",
@@ -371,6 +373,26 @@ _KO: dict[str, str] = {
     "Install mutagen": "mutagen 설치",
     "Installing…": "설치 중…",
     "Install failed: {}": "설치 실패: {}",
+
+    # ── Pre-Queue dialog ───────────────────────────────────────────────
+    "Pre-Queue": "사전 큐",
+    "PRE-QUEUE": "사전 큐",
+    "Add URLs to preview metadata, then start downloads all at once.":
+        "URL을 추가하여 메타데이터를 미리 확인한 후 한 번에 다운로드를 시작합니다.",
+    "Add": "추가",
+    "Paste All": "전체 붙여넣기",
+    "Paste all URLs from clipboard (one per line)":
+        "클립보드의 모든 URL 붙여넣기 (한 줄에 하나씩)",
+    "No URLs added yet.": "추가된 URL이 없습니다.",
+    "Move up": "위로 이동",
+    "Move down": "아래로 이동",
+    "Fetching…": "가져오는 중…",
+    "Clear All": "전체 삭제",
+    "Start Downloads ({})": "다운로드 시작 ({})",
+    "{} ready": "{}개 준비됨",
+    "{} fetching…": "{}개 가져오는 중…",
+    "{} error": "{}개 오류",
+    "{} items": "{}개 항목",
 
     # ── Scheduled downloads ────────────────────────────────────────────
     "⏰ Schedule": "⏰ 예약",

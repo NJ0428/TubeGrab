@@ -51,6 +51,7 @@ from app.ui.components.url_input import UrlInputWidget
 from app.ui.components.video_info import VideoInfoWidget
 from app.ui.dialogs.about_dialog import AboutDialog
 from app.ui.dialogs.batch_dialog import BatchDialog
+from app.ui.dialogs.prequeue_dialog import PreQueueDialog
 from app.ui.dialogs.channel_dialog import ChannelDialog
 from app.ui.dialogs.schedule_dialog import ScheduleDialog
 from app.ui.dialogs.ffmpeg_dialog import FfmpegWarningDialog
@@ -452,6 +453,13 @@ class MainWindow(QMainWindow):
         self._batch_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         layout.addWidget(self._batch_btn)
 
+        self._prequeue_btn = QPushButton(tr("⊟ Pre-Queue"))
+        self._prequeue_btn.setObjectName("iconButton")
+        self._prequeue_btn.setToolTip(tr("Pre-load URLs with metadata preview"))
+        self._prequeue_btn.setFixedHeight(32)
+        self._prequeue_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        layout.addWidget(self._prequeue_btn)
+
         self._channel_btn = QPushButton(tr("☆ Channels"))
         self._channel_btn.setObjectName("iconButton")
         self._channel_btn.setToolTip(tr("Manage channel subscriptions"))
@@ -735,6 +743,7 @@ class MainWindow(QMainWindow):
         # App-level
         self._history_btn.clicked.connect(self._on_history)
         self._batch_btn.clicked.connect(self._on_batch)
+        self._prequeue_btn.clicked.connect(self._on_prequeue)
         self._channel_btn.clicked.connect(self._on_channels)
         self._schedule_btn.clicked.connect(self._on_schedule)
         self._mini_btn.clicked.connect(self._on_mini_mode)
@@ -1314,6 +1323,48 @@ class MainWindow(QMainWindow):
         dialog.batch_download_requested.connect(self._on_batch_download_requested)
         dialog.exec()
 
+    def _on_prequeue(self) -> None:
+        """Open the PreQueueDialog for URL pre-loading with metadata preview."""
+        dialog = PreQueueDialog(self._config, parent=self)
+        dialog.download_requested.connect(self._on_prequeue_download_requested)
+        dialog.exec()
+
+    def _on_prequeue_download_requested(
+        self,
+        video_infos: list,
+        resolution: str,
+        fmt: str,
+        save_path: str,
+        save_thumbnail: bool = False,
+        thumbnail_only: bool = False,
+    ) -> None:
+        """Slot: user confirmed pre-queue download — create tasks from fetched VideoInfos."""
+        fmt_lower = fmt.lower()
+        for vi in video_infos:
+            task = DownloadTask(
+                video_info=vi,
+                resolution=resolution,
+                format=fmt_lower,
+                save_path=save_path,
+                filename_template=self._config.get("filename_template") or "",
+                save_thumbnail=save_thumbnail,
+                thumbnail_only=thumbnail_only,
+                cookies_file=self._config.get("cookies_file") or "",
+                auto_tag=bool(self._config.get("auto_tag")),
+            )
+            self._download_manager.add_task(task)
+            self.add_download_item(task)
+
+        count = len(video_infos)
+        key = "Batch: {} URL added to queue." if count == 1 else "Batch: {} URLs added to queue."
+        self._status_bar.showMessage(tr(key).format(count), 5000)
+        logger.info(
+            "Pre-queue download started — count=%d resolution=%s format=%s",
+            count,
+            resolution,
+            fmt_lower,
+        )
+
     def _on_batch_download_requested(
         self,
         urls: list,
@@ -1571,6 +1622,8 @@ class MainWindow(QMainWindow):
         self._history_btn.setToolTip(tr("View download history"))
         self._batch_btn.setText(tr("⊞ Batch"))
         self._batch_btn.setToolTip(tr("Add multiple URLs at once"))
+        self._prequeue_btn.setText(tr("⊟ Pre-Queue"))
+        self._prequeue_btn.setToolTip(tr("Pre-load URLs with metadata preview"))
         self._channel_btn.setText(tr("☆ Channels"))
         self._channel_btn.setToolTip(tr("Manage channel subscriptions"))
         self._mini_btn.setText(tr("⊟ Mini"))
