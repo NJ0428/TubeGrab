@@ -52,6 +52,10 @@ from app.ui.components.video_info import VideoInfoWidget
 from app.ui.dialogs.about_dialog import AboutDialog
 from app.ui.dialogs.batch_dialog import BatchDialog
 from app.ui.dialogs.prequeue_dialog import PreQueueDialog
+from app.ui.dialogs.bookmark_dialog import BookmarkDialog
+from app.ui.dialogs.preset_dialog import PresetDialog
+from app.core.bookmark_manager import BookmarkManager
+from app.core.preset_manager import PresetManager
 from app.ui.dialogs.channel_dialog import ChannelDialog
 from app.ui.dialogs.schedule_dialog import ScheduleDialog
 from app.ui.dialogs.ffmpeg_dialog import FfmpegWarningDialog
@@ -241,6 +245,10 @@ class MainWindow(QMainWindow):
         self._history_manager.load()
         self._subscription_manager = SubscriptionManager()
         self._schedule_manager = ScheduleManager()
+        self._bookmark_manager = BookmarkManager()
+        self._bookmark_manager.load()
+        self._preset_manager = PresetManager()
+        self._preset_manager.load()
         theme_mode = self._config.get("theme_mode") or "dark"
         self._current_theme: str = (
             get_system_theme() if theme_mode == "system"
@@ -460,6 +468,13 @@ class MainWindow(QMainWindow):
         self._prequeue_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         layout.addWidget(self._prequeue_btn)
 
+        self._bookmarks_btn = QPushButton(tr("★ Bookmarks"))
+        self._bookmarks_btn.setObjectName("iconButton")
+        self._bookmarks_btn.setToolTip(tr("Manage URL bookmarks"))
+        self._bookmarks_btn.setFixedHeight(32)
+        self._bookmarks_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        layout.addWidget(self._bookmarks_btn)
+
         self._channel_btn = QPushButton(tr("☆ Channels"))
         self._channel_btn.setObjectName("iconButton")
         self._channel_btn.setToolTip(tr("Manage channel subscriptions"))
@@ -515,6 +530,32 @@ class MainWindow(QMainWindow):
         self._dl_options_lbl = QLabel(tr("DOWNLOAD OPTIONS"))
         self._dl_options_lbl.setObjectName("sectionLabel")
         layout.addWidget(self._dl_options_lbl)
+
+        # Preset quick-select row
+        row_preset = QHBoxLayout()
+        row_preset.setSpacing(10)
+
+        self._preset_lbl = QLabel(tr("Preset:"))
+        self._preset_lbl.setFixedWidth(78)
+        row_preset.addWidget(self._preset_lbl)
+
+        self._preset_combo = QComboBox()
+        self._preset_combo.setObjectName("resolutionCombo")
+        self._preset_combo.setFixedWidth(200)
+        self._preset_combo.setCursor(Qt.CursorShape.PointingHandCursor)
+        row_preset.addWidget(self._preset_combo)
+
+        self._preset_manage_btn = QPushButton(tr("Manage…"))
+        self._preset_manage_btn.setObjectName("iconButton")
+        self._preset_manage_btn.setFixedWidth(80)
+        self._preset_manage_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._preset_manage_btn.setToolTip(tr("Add, edit or remove quality presets"))
+        row_preset.addWidget(self._preset_manage_btn)
+
+        row_preset.addSpacerItem(
+            QSpacerItem(0, 0, QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
+        )
+        layout.addLayout(row_preset)
 
         row1 = QHBoxLayout()
         row1.setSpacing(12)
@@ -744,7 +785,10 @@ class MainWindow(QMainWindow):
         self._history_btn.clicked.connect(self._on_history)
         self._batch_btn.clicked.connect(self._on_batch)
         self._prequeue_btn.clicked.connect(self._on_prequeue)
+        self._bookmarks_btn.clicked.connect(self._on_bookmarks)
         self._channel_btn.clicked.connect(self._on_channels)
+        self._preset_combo.currentIndexChanged.connect(self._on_preset_combo_changed)
+        self._preset_manage_btn.clicked.connect(self._on_manage_presets)
         self._schedule_btn.clicked.connect(self._on_schedule)
         self._mini_btn.clicked.connect(self._on_mini_mode)
         self._theme_btn.clicked.connect(self._on_toggle_theme)
@@ -757,6 +801,9 @@ class MainWindow(QMainWindow):
         self._download_manager.task_failed.connect(self._on_download_error_from_manager)
         self._download_manager.task_cancelled.connect(self._on_download_cancelled)
         self._download_manager.queue_changed.connect(self._on_queue_changed)
+
+        # Populate preset combo after all signals are wired
+        self._reload_preset_combo()
 
     # ------------------------------------------------------------------
     # Slot handlers — metadata
@@ -1329,6 +1376,77 @@ class MainWindow(QMainWindow):
         dialog.download_requested.connect(self._on_prequeue_download_requested)
         dialog.exec()
 
+    def _on_bookmarks(self) -> None:
+        """Open the BookmarkDialog for managing URL bookmarks."""
+        dialog = BookmarkDialog(self._bookmark_manager, parent=self)
+        dialog.url_selected.connect(self._on_bookmark_url_selected)
+        dialog.exec()
+
+    def _on_bookmark_url_selected(self, url: str) -> None:
+        """Load a URL from bookmarks into the URL input field."""
+        self._url_input._url_edit.setText(url)
+        self._status_bar.showMessage(tr("URL loaded from bookmark: {}").format(url[:60]), 4000)
+        logger.info("URL loaded from bookmark: %s", url)
+
+    def _on_preset_combo_changed(self, index: int) -> None:
+        """Apply the selected preset to the download option controls."""
+        if index <= 0:
+            return
+        preset_id = self._preset_combo.itemData(index)
+        if not preset_id:
+            return
+        preset = self._preset_manager.get_by_id(preset_id)
+        if preset:
+            self._apply_preset(preset)
+            self._status_bar.showMessage(tr("Preset applied: {}").format(preset.name), 3000)
+            logger.info("Preset applied: %s", preset.name)
+
+    def _apply_preset(self, preset) -> None:
+        """Fill resolution, format, and bitrate from a QualityPreset."""
+        # Resolution — match by prefix (handles "Best", "1080p", "2160p (4K)" etc.)
+        for i in range(self._resolution_combo.count()):
+            item_text = self._resolution_combo.itemText(i)
+            if item_text.lower().startswith(preset.resolution.lower()):
+                self._resolution_combo.setCurrentIndex(i)
+                break
+
+        # Format
+        idx = self._format_combo.findText(preset.format.upper())
+        if idx >= 0:
+            self._format_combo.setCurrentIndex(idx)
+
+        # Bitrate
+        bitrate_map = {"128": 0, "192": 1, "320": 2}
+        self._bitrate_combo.setCurrentIndex(bitrate_map.get(preset.audio_bitrate, 1))
+
+    def _on_manage_presets(self) -> None:
+        """Open the PresetDialog to add/edit/remove quality presets."""
+        dialog = PresetDialog(self._preset_manager, parent=self)
+        dialog.preset_selected.connect(self._on_preset_applied_from_dialog)
+        dialog.exec()
+        self._reload_preset_combo()
+
+    def _on_preset_applied_from_dialog(self, preset) -> None:
+        self._apply_preset(preset)
+        # Sync combobox to the applied preset
+        for i in range(self._preset_combo.count()):
+            if self._preset_combo.itemData(i) == preset.preset_id:
+                self._preset_combo.blockSignals(True)
+                self._preset_combo.setCurrentIndex(i)
+                self._preset_combo.blockSignals(False)
+                break
+        self._status_bar.showMessage(tr("Preset applied: {}").format(preset.name), 3000)
+
+    def _reload_preset_combo(self) -> None:
+        """Rebuild the preset combobox from current preset manager state."""
+        self._preset_combo.blockSignals(True)
+        self._preset_combo.clear()
+        self._preset_combo.addItem(tr("— Quick Preset —"))
+        for preset in self._preset_manager.get_all():
+            self._preset_combo.addItem(preset.name, preset.preset_id)
+        self._preset_combo.setCurrentIndex(0)
+        self._preset_combo.blockSignals(False)
+
     def _on_prequeue_download_requested(
         self,
         video_infos: list,
@@ -1624,6 +1742,8 @@ class MainWindow(QMainWindow):
         self._batch_btn.setToolTip(tr("Add multiple URLs at once"))
         self._prequeue_btn.setText(tr("⊟ Pre-Queue"))
         self._prequeue_btn.setToolTip(tr("Pre-load URLs with metadata preview"))
+        self._bookmarks_btn.setText(tr("★ Bookmarks"))
+        self._bookmarks_btn.setToolTip(tr("Manage URL bookmarks"))
         self._channel_btn.setText(tr("☆ Channels"))
         self._channel_btn.setToolTip(tr("Manage channel subscriptions"))
         self._mini_btn.setText(tr("⊟ Mini"))
@@ -1646,6 +1766,10 @@ class MainWindow(QMainWindow):
         # Main sections
         self._video_url_lbl.setText(tr("VIDEO URL"))
         self._dl_options_lbl.setText(tr("DOWNLOAD OPTIONS"))
+        self._preset_lbl.setText(tr("Preset:"))
+        self._preset_manage_btn.setText(tr("Manage…"))
+        self._preset_manage_btn.setToolTip(tr("Add, edit or remove quality presets"))
+        self._reload_preset_combo()
         self._res_lbl.setText(tr("Resolution:"))
         self._fmt_lbl.setText(tr("Format:"))
         self._bitrate_lbl.setText(tr("Quality:"))
