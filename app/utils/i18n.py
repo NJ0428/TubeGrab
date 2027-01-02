@@ -443,6 +443,22 @@ _KO: dict[str, str] = {
     "{} error": "{}개 오류",
     "{} items": "{}개 항목",
 
+    # ── Clip dialog ────────────────────────────────────────────────────
+    "Clip Options": "구간 다운로드",
+    "Clip:": "구간:",
+    "Not set": "미설정",
+    "Configure clip range\u2026": "구간 설정…",
+    "Enable clip (download a specific segment only)": "구간 다운로드 활성화 (특정 구간만 다운로드)",
+    "Start time (HH:MM:SS):": "시작 시간 (HH:MM:SS):",
+    "End time (HH:MM:SS):": "종료 시간 (HH:MM:SS):",
+    "Video duration: {}": "영상 길이: {}",
+    "Note: Clipping requires FFmpeg. Cuts may not be frame-accurate without re-encoding.":
+        "참고: 구간 다운로드는 FFmpeg가 필요합니다. 재인코딩 없이는 정확한 프레임 단위 자르기가 어려울 수 있습니다.",
+    "Invalid start time. Use HH:MM:SS format.": "잘못된 시작 시간입니다. HH:MM:SS 형식을 사용하세요.",
+    "Invalid end time. Use HH:MM:SS format.": "잘못된 종료 시간입니다. HH:MM:SS 형식을 사용하세요.",
+    "End time must be after start time.": "종료 시간은 시작 시간보다 이후여야 합니다.",
+    "{} ~ {}": "{} ~ {}",
+
     # ── Scheduled downloads ────────────────────────────────────────────
     "⏰ Schedule": "⏰ 예약",
     "Manage scheduled downloads": "예약 다운로드 관리",

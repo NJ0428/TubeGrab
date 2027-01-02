@@ -65,6 +65,7 @@ from app.ui.dialogs.settings_dialog import SettingsDialog
 from app.ui.mini_player import MiniPlayer
 from app.ui.tray_icon import TrayIcon
 from app.ui.dialogs.subtitle_dialog import SubtitleDialog
+from app.ui.dialogs.clip_dialog import ClipDialog
 from app.core.subscription_manager import SubscriptionManager
 from app.core.schedule_manager import ScheduleManager
 from app.workers.schedule_worker import ScheduleWorker
@@ -261,6 +262,8 @@ class MainWindow(QMainWindow):
         self._subtitle_langs: list[str] = []
         self._subtitle_format: str = ""
         self._subtitle_only: bool = False
+        self._clip_start: str = ""
+        self._clip_end: str = ""
         self._save_thumbnail: bool = bool(self._config.get("save_thumbnail"))
         self._thumbnail_only: bool = bool(self._config.get("thumbnail_only"))
         self._last_clipboard_url: str = ""  # tracks last detected URL to avoid repeat prompts
@@ -638,6 +641,29 @@ class MainWindow(QMainWindow):
         row_sub.addWidget(self._subtitle_btn)
         layout.addLayout(row_sub)
 
+        # Clip row
+        row_clip = QHBoxLayout()
+        row_clip.setSpacing(8)
+
+        self._clip_lbl = QLabel(tr("Clip:"))
+        self._clip_lbl.setFixedWidth(78)
+        row_clip.addWidget(self._clip_lbl)
+
+        self._clip_status_lbl = QLabel(tr("Not set"))
+        self._clip_status_lbl.setObjectName("infoMeta")
+        row_clip.addWidget(self._clip_status_lbl)
+
+        row_clip.addSpacerItem(
+            QSpacerItem(0, 0, QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
+        )
+
+        self._clip_btn = QPushButton(tr("Configure clip range\u2026"))
+        self._clip_btn.setObjectName("iconButton")
+        self._clip_btn.setFixedWidth(160)
+        self._clip_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        row_clip.addWidget(self._clip_btn)
+        layout.addLayout(row_clip)
+
         # Thumbnail row
         row_thumb = QHBoxLayout()
         row_thumb.setSpacing(8)
@@ -780,6 +806,7 @@ class MainWindow(QMainWindow):
         self._browse_btn.clicked.connect(self._on_browse)
         self._download_btn.clicked.connect(self._on_download_clicked)
         self._subtitle_btn.clicked.connect(self._on_subtitle_configure)
+        self._clip_btn.clicked.connect(self._on_clip_configure)
 
         # App-level
         self._history_btn.clicked.connect(self._on_history)
@@ -880,6 +907,11 @@ class MainWindow(QMainWindow):
         self._subtitle_format = ""
         self._subtitle_only = False
         self._subtitle_status_lbl.setText(tr("None"))
+
+        # Reset clip state for the new video
+        self._clip_start = ""
+        self._clip_end = ""
+        self._clip_status_lbl.setText(tr("Not set"))
 
         # Populate the resolution combo with whatever this video actually offers
         self._resolution_combo.clear()
@@ -1000,6 +1032,28 @@ class MainWindow(QMainWindow):
                 status += tr(" (subtitle only)")
             self._subtitle_status_lbl.setText(status)
 
+    def _on_clip_configure(self) -> None:
+        """Open the ClipDialog for the user to configure clip range."""
+        dialog = ClipDialog(
+            self._video_info,
+            clip_start=self._clip_start,
+            clip_end=self._clip_end,
+            parent=self,
+        )
+        dialog.clip_options_set.connect(self._on_clip_options_set)
+        dialog.exec()
+
+    def _on_clip_options_set(self, start: str, end: str) -> None:
+        """Store clip settings and update the status label."""
+        self._clip_start = start
+        self._clip_end = end
+        if not start and not end:
+            self._clip_status_lbl.setText(tr("Not set"))
+        else:
+            s = start or "00:00:00"
+            e = end if end else tr("end")
+            self._clip_status_lbl.setText(tr("{} ~ {}").format(s, e))
+
     def _update_bitrate_visibility(self, fmt: str) -> None:
         """Show bitrate selector only for audio-only formats (MP3, M4A)."""
         visible = fmt.upper() in ("MP3", "M4A")
@@ -1071,6 +1125,8 @@ class MainWindow(QMainWindow):
             cookies_file=self._config.get("cookies_file") or "",
             audio_bitrate=audio_bitrate,
             auto_tag=self._should_auto_tag(fmt),
+            clip_start=self._clip_start,
+            clip_end=self._clip_end,
         )
 
         # Hand ownership to the manager and add the UI item
