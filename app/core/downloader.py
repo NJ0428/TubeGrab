@@ -123,6 +123,19 @@ class Downloader:
     # Internal helpers
     # ------------------------------------------------------------------
 
+    @staticmethod
+    def _hms_to_seconds(t: str) -> float:
+        """Convert HH:MM:SS or MM:SS string to seconds."""
+        parts = t.strip().split(":")
+        try:
+            if len(parts) == 3:
+                return int(parts[0]) * 3600 + int(parts[1]) * 60 + float(parts[2])
+            if len(parts) == 2:
+                return int(parts[0]) * 60 + float(parts[1])
+            return float(parts[0])
+        except (ValueError, IndexError):
+            return 0.0
+
     def _build_format_string(self, resolution: str, fmt: str) -> str:
         """Build the yt-dlp format selector string.
 
@@ -233,6 +246,15 @@ class Downloader:
                         {"key": "FFmpegEmbedSubtitle", "already_have_subtitle": False}
                     )
                     opts["postprocessors"] = existing_pp
+
+        # Clip / download-sections
+        if task.clip_start or task.clip_end:
+            start_secs = self._hms_to_seconds(task.clip_start) if task.clip_start else 0.0
+            end_secs = self._hms_to_seconds(task.clip_end) if task.clip_end else None
+            opts["download_ranges"] = lambda info, _ydl, _s=start_secs, _e=end_secs: [
+                {"start_time": _s, "end_time": _e}
+            ]
+            opts["force_keyframes_at_cuts"] = True
 
         # Thumbnail handling
         if task.save_thumbnail or task.thumbnail_only:

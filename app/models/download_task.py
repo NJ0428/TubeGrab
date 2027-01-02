@@ -34,6 +34,8 @@ class DownloadTask:
     cookies_file: str = ""         # path to cookies.txt (members-only / age-restricted)
     audio_bitrate: str = "192"     # kbps for mp3/m4a: "128", "192", "320"
     auto_tag: bool = False         # write ID3/MP4 metadata tags after download (MP3/M4A only)
+    clip_start: str = ""           # clip start time, HH:MM:SS (empty = from beginning)
+    clip_end: str = ""             # clip end time, HH:MM:SS (empty = to end)
 
     @property
     def total_bytes_str(self) -> str:
